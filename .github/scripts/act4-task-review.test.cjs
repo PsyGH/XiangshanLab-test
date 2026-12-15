@@ -21,7 +21,7 @@ const CHECKED_BODY = [
 const NON_PR_BODY = [
   '### 交付形式',
   '',
-  '非 PR 交付物（内部验收后完成）',
+  '上游 Issue（提交 Issue，上游认可后完成）',
   '',
   CHECKED_BODY
 ].join('\n');
@@ -217,7 +217,7 @@ test('/upstream requires two approvals and registers multiple PRs', async () => 
   assert.ok(harness.addedLabels.includes('act4/upstream-pending'));
 });
 
-test('two approvals award 40% to a non-PR task and wait for recognition', async () => {
+test('two approvals award 40% to an upstream-issue task and wait for recognition', async () => {
   const harness = makeHarness({
     body: NON_PR_BODY,
     comments: [CLAIM, COMPLETE, approve('xyz517', 21, '2026-12-15T11:00:00.000Z')],
@@ -265,7 +265,29 @@ test('/recognize lets a maintainer award the remaining 60% and close', async () 
   assert.ok(harness.messages.some(message => message.includes('第二阶段 60%')));
 });
 
-test('/recognize is limited to non-PR tasks and non-executor maintainers', async () => {
+test('/recognize requires a submitted upstream issue link', async () => {
+  const harness = makeHarness({
+    body: NON_PR_BODY,
+    comments: [
+      CLAIM,
+      COMPLETE,
+      approve('xyz517', 33, '2026-12-15T11:00:00.000Z'),
+      approve('yoga416', 34, '2026-12-15T12:00:00.000Z')
+    ],
+    comment: comment({
+      id: 35,
+      body: '/recognize 上游已接受',
+      login: 'yoga416',
+      createdAt: '2026-12-16T12:00:00.000Z'
+    })
+  });
+  await review(harness);
+  assert.equal(harness.issue.state, 'open');
+  assert.equal(common.pointsStage(harness.comments, 2), null);
+  assert.match(harness.messages[0], /riscv\/riscv-arch-test Issue 链接/);
+});
+
+test('/recognize is limited to upstream-issue tasks and non-executor maintainers', async () => {
   const pr = makeHarness({
     body: CHECKED_BODY,
     comments: [CLAIM, COMPLETE],
@@ -292,7 +314,7 @@ test('/recognize is limited to non-PR tasks and non-executor maintainers', async
   assert.equal(early.issue.state, 'open');
 });
 
-test('guard-close allows a closed non-PR task only after stage 2', async () => {
+test('guard-close allows a closed upstream-issue task only after stage 2', async () => {
   const accepted = makeHarness({
     body: NON_PR_BODY,
     state: 'closed',
@@ -322,7 +344,7 @@ test('guard-close allows a closed non-PR task only after stage 2', async () => {
   assert.match(stage1Only.messages[0], /关闭已撤销/);
 });
 
-test('/upstream is rejected for non-PR tasks', async () => {
+test('/upstream is rejected for upstream-issue tasks', async () => {
   const harness = makeHarness({
     body: NON_PR_BODY,
     comments: [
@@ -339,7 +361,7 @@ test('/upstream is rejected for non-PR tasks', async () => {
     })
   });
   await review(harness);
-  assert.match(harness.messages[0], /非 PR 交付物/);
+  assert.match(harness.messages[0], /上游 Issue 类/);
   assert.equal(harness.issue.state, 'open');
 });
 

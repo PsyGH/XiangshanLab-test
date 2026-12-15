@@ -65,13 +65,13 @@ test('non-allowlisted publishers are rejected', async () => {
   assert.match(harness.messages[0], /模板检测未通过/);
 });
 
-test('a valid non-PR task passes without an upstream issue or Git identity', async () => {
+test('a valid upstream-issue task passes without an upstream issue or Git identity', async () => {
   const harness = makeHarness({
     body: makeBody({
-      交付形式: '非 PR 交付物（内部验收后完成）',
+      交付形式: '上游 Issue（提交 Issue，上游认可后完成）',
       '上游 Issue 链接': '_No response_',
-      上游准入状态: '不适用（非 PR 任务）',
-      '上游提交方式': '不适用（非 PR 任务）',
+      上游准入状态: '不适用（上游 Issue 任务）',
+      '上游提交方式': '不适用（上游 Issue 任务）',
       '贡献者 Git 身份': '_No response_'
     }),
     author: 'xyz517'
@@ -89,19 +89,19 @@ test('a valid non-PR task passes without an upstream issue or Git identity', asy
   assert.match(harness.messages[0], /模板检测通过/);
 });
 
-test('non-PR and PR tasks reject inconsistent readiness and submission modes', async () => {
+test('upstream-issue and PR tasks reject inconsistent readiness and submission modes', async () => {
   const nonPr = makeHarness({
     body: makeBody({
-      交付形式: '非 PR 交付物（内部验收后完成）',
+      交付形式: '上游 Issue（提交 Issue，上游认可后完成）',
       '上游准入状态': '维护者已同意'
     }),
     author: 'xyz517'
   });
   await check({...nonPr, fetchImpl: fetcher()});
-  assert.match(nonPr.failures.join('\n'), /非 PR 任务的“上游准入状态”/);
+  assert.match(nonPr.failures.join('\n'), /上游 Issue 任务的“上游准入状态”/);
 
   const pr = makeHarness({
-    body: makeBody({'上游准入状态': '不适用（非 PR 任务）'}),
+    body: makeBody({'上游准入状态': '不适用（上游 Issue 任务）'}),
     author: 'xyz517'
   });
   await check({...pr, fetchImpl: fetcher()});
@@ -162,9 +162,9 @@ test('the form labels stay in sync with the validator', () => {
   }
   for (const option of [
     '非特权测试', '特权测试', '框架与工具', 'DUT 问题修复',
-    '上游 PR（关联 PR 全部合并后完成）', '非 PR 交付物（内部验收后完成）',
+    '上游 PR（关联 PR 全部合并后完成）', '上游 Issue（提交 Issue，上游认可后完成）',
     '维护者已同意', '已标记 `status: ready-to-work`', '尚未确认（不要开工）',
-    '不适用（非 PR 任务）',
+    '不适用（上游 Issue 任务）',
     '团队统一账号提交（贡献者署名）', '贡献者本人账号提交'
   ]) {
     assert.ok(yaml.includes(`- ${option}`), `missing form option: ${option}`);

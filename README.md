@@ -130,7 +130,7 @@ git submodule update --init --recursive
 | 模板 | 适用场景 |
 | --- | --- |
 | [任务发布](./.github/ISSUE_TEMPLATE/task_request.yml) | 发布可被认领、需要质押并按 DDL 交付的课程或工程任务；请把交付物写成可验收清单。 |
-| [ACT4 任务发布](./.github/ISSUE_TEMPLATE/act4_task.yml) | 发布面向 [riscv/riscv-arch-test](https://github.com/riscv/riscv-arch-test) 的社区贡献任务，支持上游 PR 类与非 PR 内部验收类；详见 [ACT4 贡献工作流](./XiangShanLab-user-guide/ACT4-Contribution-Workflow.md)。 |
+| [ACT4 任务发布](./.github/ISSUE_TEMPLATE/act4_task.yml) | 发布面向 [riscv/riscv-arch-test](https://github.com/riscv/riscv-arch-test) 的社区贡献任务，支持上游 PR 类与上游 Issue 类；详见 [ACT4 贡献工作流](./XiangShanLab-user-guide/ACT4-Contribution-Workflow.md)。 |
 | [hello xiangshan 作业提交](./.github/ISSUE_TEMPLATE/hello-xiangshan-submission.yml) | 提交已完成的 `hello xiangshan` 基础任务；请上传完整运行截图，并阅读[提交指南](./XiangShanLab-user-guide/how-to-commit-hello-xiangshan.md)。 |
 | [报告文档问题](./.github/ISSUE_TEMPLATE/documentation-issue.yml) | 报告课程文档中的错误、过时内容、失效链接或表述不清。 |
 | [Technical Q&A](./.github/ISSUE_TEMPLATE/technical_qa.yml) | 咨询课程材料、文档、源码或调试相关的具体技术问题；请提供准确链接、命令和错误信息。 |

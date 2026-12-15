@@ -22,11 +22,11 @@ jobs:
               ['act4/in-progress', 'fbca04', 'ACT4 task claimed and in progress'],
               ['act4/review', 'd93f0b', 'ACT4 task delivered, internal review pending'],
               ['act4/ready-for-upstream', '5319e7', 'ACT4 task approved, waiting for upstream PR registration'],
-              ['act4/awaiting-recognition', 'd4c5f9', 'ACT4 non-PR task accepted internally, waiting for upstream recognition'],
+              ['act4/awaiting-recognition', 'd4c5f9', 'ACT4 upstream-issue task accepted internally, waiting for upstream recognition'],
               ['act4/upstream-pending', 'bfdadc', 'ACT4 upstream PRs registered, waiting for merge'],
               ['act4/upstream-merged', '0e8a16', 'All ACT4 upstream PRs merged'],
               ['act4/upstream-closed', 'b60205', 'An ACT4 upstream PR was closed without merge'],
-              ['act4/completed', '0e8a16', 'ACT4 non-PR task accepted internally'],
+              ['act4/completed', '0e8a16', 'ACT4 upstream-issue task completed'],
               ['act4/abandoned', '6a737d', 'ACT4 task abandoned by the publisher']
             ];
             for (const [name, color, description] of labels) {

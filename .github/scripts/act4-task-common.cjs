@@ -7,7 +7,7 @@ const REQUIRED_APPROVALS = 2;
 const REMINDER_WINDOW = 2 * 60 * 60 * 1000;
 const DELIVERY = {
   upstream: '上游 PR（关联 PR 全部合并后完成）',
-  nonPr: '非 PR 交付物（内部验收后完成）'
+  nonPr: '上游 Issue（提交 Issue，上游认可后完成）'
 };
 const POINTS = {
   stage1Ratio: 0.4,
@@ -68,7 +68,7 @@ function section(body, label) {
   return timing.section(body, label);
 }
 
-// Non-PR tasks are accepted internally and never register upstream PRs.
+// Upstream-issue tasks deliver an upstream issue and never register upstream PRs.
 function deliveryMode(body) {
   return section(body || '', '交付形式') === DELIVERY.nonPr ? 'non-pr' : 'upstream-pr';
 }

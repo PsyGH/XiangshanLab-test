@@ -3,6 +3,7 @@ const deadline = require('./act4-task-deadline.cjs');
 const timing = require('./task-deadline.cjs');
 
 const PR_URL = /^https:\/\/github\.com\/riscv\/riscv-arch-test\/pull\/(\d+)\/?$/i;
+const ISSUE_URL = /https:\/\/github\.com\/riscv\/riscv-arch-test\/issues\/(\d+)\/?/i;
 
 function uncheckedDeliverables(body) {
   const text = common.section(body, '交付清单');
@@ -55,7 +56,7 @@ async function complete({github, context, core, comments, claim, comment, actor}
       : `本次提交未超过 DDL（${timing.format(claim.deadline)}）。`,
     `内部审查需要 ${common.REQUIRED_APPROVALS} 名不同维护者回复 \`/approve\`；执行人自己的票不计。`,
     nonPr
-      ? '本任务为非 PR 交付物：内部审核通过后发放第一阶段 40% 积分，维护者确认上游认可后发放第二阶段 60% 并关闭。'
+      ? '本任务为上游 Issue 类：内部审核通过后发放第一阶段 40% 积分；提交上游 Issue 并经维护者确认认可后，发放第二阶段 60% 并关闭。'
       : '审查通过后发放第一阶段 40% 积分，并由发布者使用 `/upstream <PR URL...>` 登记上游 PR；全部合并后发放剩余 60%。'
   ].join('\n'));
   await common.applyStateLabel({github, context, core}, 'in-review');
@@ -125,7 +126,7 @@ async function approve({github, context, core, comments, claim, completeRecord, 
       common.marker(common.MARKER.ready, record),
       `内部审查已通过（${approvals.count}/${common.REQUIRED_APPROVALS}）：${approvals.approvers.map(login => `@${login}`).join('、')}。`,
       nonPr
-        ? '第二阶段：维护者确认上游认可后回复 `/recognize [证据或说明]`，机器人发放剩余 60% 并关闭。'
+        ? '第二阶段：提交上游 Issue 后，由维护者回复 `/recognize <上游 Issue 链接>` 确认上游认可，机器人发放剩余 60% 并关闭。'
         : '发布者可以使用 `/upstream <PR URL...>` 登记上游 PR；全部合并后发放剩余 60%。'
     ].join('\n'));
     if (nonPr) {
@@ -209,6 +210,11 @@ async function recognize({github, context, core, comments, completeRecord, actor
       `内部审查尚未通过（${approvals.count}/${common.REQUIRED_APPROVALS}），不能确认第二阶段完成。`);
     return;
   }
+  if (!ISSUE_URL.test(argument || '')) {
+    await common.reply(github, context,
+      '请提供已提交的 riscv/riscv-arch-test Issue 链接，例如 `/recognize https://github.com/riscv/riscv-arch-test/issues/1234 上游已接受`。');
+    return;
+  }
 
   if (common.pointsStage(comments, 2)) {
     await common.reply(github, context, '第二阶段积分已发放，无需重复确认。');
@@ -243,7 +249,7 @@ async function recognize({github, context, core, comments, completeRecord, actor
     evidence,
     trigger: 'recognition',
     note: [
-      `@${actor} 已确认上游认可本任务交付物${evidence ? `：${evidence}` : '。'}`,
+      `@${actor} 已确认上游 Issue 获得认可${evidence ? `：${evidence}` : '。'}`,
       `第二阶段 60% 积分已发放：${stage2}/${total}。任务完成并关闭。`
     ].join('\n')
   });
@@ -260,7 +266,7 @@ async function recognize({github, context, core, comments, completeRecord, actor
 async function upstream({github, context, core, comments, claim, completeRecord, actor, maintainers, argument, fetchImpl}) {
   const author = context.payload.issue.user.login;
   if (isNonPr(context.payload.issue, completeRecord)) {
-    await common.reply(github, context, '本任务是非 PR 交付物，不能登记上游 PR；请由维护者确认上游认可后使用 `/recognize [证据或说明]`。');
+    await common.reply(github, context, '本任务是上游 Issue 类，不能登记上游 PR；请先提交上游 Issue，再由维护者使用 `/recognize <Issue 链接>` 确认上游认可。');
     return;
   }
   if (!common.sameUser(actor, author) && !common.isMaintainer(actor, maintainers)) {

@@ -135,7 +135,7 @@ test('derived state advances from claim to upstream merge', () => {
   assert.equal(common.deriveState(issue, [botComment({id: 1, body: deadline.claimMarker(claim)})]), 'in-progress');
   assert.equal(common.deriveState(issue, base), 'in-review');
   assert.equal(common.deriveState(issue, withApprovals), 'ready-for-upstream');
-  const nonPr = {...issue, body: '### 交付形式\n\n非 PR 交付物（内部验收后完成）'};
+  const nonPr = {...issue, body: '### 交付形式\n\n上游 Issue（提交 Issue，上游认可后完成）'};
   assert.equal(common.deriveState(nonPr, withApprovals), 'awaiting-recognition');
   const recognized = [
     ...withApprovals,

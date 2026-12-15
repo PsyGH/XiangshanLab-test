@@ -20,5 +20,5 @@
 4. 两名维护者分别 `/approve`，第二票后应发放第一阶段 40%。
 5. 按交付形式继续：
    - 上游 PR 类：`/upstream <PR 链接>`，等待同步任务确认全部 merged 后发放 60%。
-   - 非 PR 类：维护者 `/recognize <说明>`，发放第二阶段 60% 并关闭。
+   - 上游 Issue 类：先提交 `riscv/riscv-arch-test` 的上游 Issue，再由维护者 `/recognize <上游 Issue 链接>`，发放第二阶段 60% 并关闭。
 6. 验证提前关闭会被 `guard-close` 重新打开。

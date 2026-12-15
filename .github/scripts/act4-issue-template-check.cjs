@@ -4,8 +4,8 @@ const upstreamApi = require('./act4-upstream-api.cjs');
 
 const TASK_TYPES = ['非特权测试', '特权测试', '框架与工具', 'DUT 问题修复'];
 const DELIVERY_MODES = Object.values(common.DELIVERY);
-const READINESS = ['维护者已同意', '已标记 `status: ready-to-work`', '不适用（非 PR 任务）'];
-const SUBMISSION_MODES = ['团队统一账号提交（贡献者署名）', '贡献者本人账号提交', '不适用（非 PR 任务）'];
+const READINESS = ['维护者已同意', '已标记 `status: ready-to-work`', '不适用（上游 Issue 任务）'];
+const SUBMISSION_MODES = ['团队统一账号提交（贡献者署名）', '贡献者本人账号提交', '不适用（上游 Issue 任务）'];
 const IDENTITY = /^[^<>\r\n]+ <[^<>\s]+@[^<>\s]+>$/;
 const UPSTREAM_ISSUE = /^https:\/\/github\.com\/riscv\/riscv-arch-test\/issues\/(\d+)\/?$/i;
 const TEMPLATE_MARKER = '<!-- act4-template-check -->';
@@ -73,10 +73,10 @@ module.exports = async ({github, context, core, fetchImpl}) => {
   if (readiness && !READINESS.includes(readiness)) {
     errors.push('“上游准入状态”必须确认上游维护者已同意，或上游 Issue 已标记 `status: ready-to-work`；未确认时不要开工。');
   }
-  if (nonPr && readiness && readiness !== '不适用（非 PR 任务）') {
-    errors.push('非 PR 任务的“上游准入状态”应选择 `不适用（非 PR 任务）`。');
+  if (nonPr && readiness && readiness !== '不适用（上游 Issue 任务）') {
+    errors.push('上游 Issue 任务的“上游准入状态”应选择 `不适用（上游 Issue 任务）`。');
   }
-  if (!nonPr && readiness === '不适用（非 PR 任务）') {
+  if (!nonPr && readiness === '不适用（上游 Issue 任务）') {
     errors.push('上游 PR 类任务必须确认上游维护者已同意或已标记 `status: ready-to-work`。');
   }
 
@@ -114,10 +114,10 @@ module.exports = async ({github, context, core, fetchImpl}) => {
   if (submission && !SUBMISSION_MODES.includes(submission)) {
     errors.push(`“上游提交方式”只能是：${SUBMISSION_MODES.join('、')}。`);
   }
-  if (nonPr && submission && submission !== '不适用（非 PR 任务）') {
-    errors.push('非 PR 任务的“上游提交方式”应选择 `不适用（非 PR 任务）`。');
+  if (nonPr && submission && submission !== '不适用（上游 Issue 任务）') {
+    errors.push('上游 Issue 任务的“上游提交方式”应选择 `不适用（上游 Issue 任务）`。');
   }
-  if (!nonPr && submission === '不适用（非 PR 任务）') {
+  if (!nonPr && submission === '不适用（上游 Issue 任务）') {
     errors.push('上游 PR 类任务必须选择团队统一账号提交或贡献者本人账号提交。');
   }
 
