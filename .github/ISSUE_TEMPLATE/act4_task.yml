@@ -1,0 +1,221 @@
+name: 🧪 ACT4 任务发布
+description: 发布一个面向 riscv/riscv-arch-test（ACT4）的社区贡献任务
+title: "[ACT4 TASK] "
+labels: ["act4", "act4/task"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 模板说明
+
+        本模板用于发布 ACT4 社区贡献任务，包括**需要提交 [`riscv/riscv-arch-test`](https://github.com/riscv/riscv-arch-test) 上游 PR** 的任务，以及**不产生 PR、由团队内部验收**的任务（评审报告、缺口分析、本地框架改进等）。
+
+        上游 PR 类任务遵循上游规则：先有 Issue、并有维护者同意“要做且知道怎么做”，再提交 PR；一个 PR 只对应一个 Issue。完成标准为**关联的上游 PR 全部合并**。非 PR 类任务先由 **2 名维护者内部验收**，再经维护者确认**上游认可**后完成。积分分两阶段发放：内部审核通过 40%，第二阶段完成 60%。
+
+        生命周期、命令和审查规则见 [ACT4 贡献工作流](https://github.com/OpenXiangShan/XiangShanLab/blob/master/XiangShanLab-user-guide/ACT4-Contribution-Workflow.md)。
+
+  - type: dropdown
+    id: task_type
+    attributes:
+      label: 任务类型
+      description: 选择任务的内容类型；交付形式在下一项单独选择。
+      options:
+        - 非特权测试
+        - 特权测试
+        - 框架与工具
+        - DUT 问题修复
+    validations:
+      required: true
+
+  - type: dropdown
+    id: delivery_mode
+    attributes:
+      label: 交付形式
+      description: 决定任务的完成标准与后续流程。非 PR 交付物由团队内部验收，不登记上游 PR。
+      options:
+        - 上游 PR（关联 PR 全部合并后完成）
+        - 非 PR 交付物（内部验收后完成）
+    validations:
+      required: true
+
+  - type: input
+    id: act4_scope
+    attributes:
+      label: ACT4 范围
+      description: 填写 suite、extension 或组件，例如 Zicfiss、ExceptionsSv、V、testgen。
+      placeholder: "例如：Zicfiss / testgen"
+    validations:
+      required: true
+
+  - type: input
+    id: upstream_issue
+    attributes:
+      label: 上游 Issue 链接
+      description: 上游 PR 类任务必填，必须是一个已获维护者同意的 riscv/riscv-arch-test Issue；非 PR 任务可留空。
+      placeholder: "https://github.com/riscv/riscv-arch-test/issues/1234"
+
+  - type: dropdown
+    id: upstream_readiness
+    attributes:
+      label: 上游准入状态
+      description: 上游 PR 类任务未确认前不要开工；非 PR 任务选择“不适用”。
+      options:
+        - 维护者已同意
+        - 已标记 `status: ready-to-work`
+        - 不适用（非 PR 任务）
+        - 尚未确认（不要开工）
+    validations:
+      required: true
+
+  - type: textarea
+    id: spec_basis
+    attributes:
+      label: 规范依据
+      description: 列出 RISC-V 规范章节、normative rule 或相关文档链接；行为变更必须引用规范。
+      placeholder: "例如：RISC-V Privileged Spec v1.13, §3.1.6.4（sscsrctl）"
+    validations:
+      required: true
+
+  - type: textarea
+    id: gap
+    attributes:
+      label: 问题描述与缺口
+      description: 说明缺失的 coverpoint/bin、失败用例、DUT 现象或框架问题，并给出证据链接。
+      placeholder: |
+        当前状态：
+        期望行为：
+        证据（日志、覆盖率报告、Issue/PR 链接）：
+    validations:
+      required: true
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: 任务背景与目标
+      description: 说明为什么需要该任务、预期结果，以及它与 ACT4 上游目标的关系。
+      placeholder: 描述任务背景、目标和范围。
+    validations:
+      required: true
+
+  - type: textarea
+    id: deliverables
+    attributes:
+      label: 交付清单
+      description: 保持可勾选；提交 `/complete` 前必须全部勾选。可按任务增删条目，非 PR 任务请把 PR 相关条目替换为实际交付物。
+      value: |
+        - [ ] 上游 PR 链接（riscv/riscv-arch-test；非 PR 任务改为交付物链接）
+        - [ ] 重新生成的 tests/ 与 coverpoints/（如适用）
+        - [ ] 验证记录：`EXTENSIONS=<suite> make sail spike` 通过（如适用）
+        - [ ] 覆盖率记录：`make coverage` 命中目标 bin（如适用）
+        - [ ] `prek` / Ruff / Pyright 通过（如适用）
+        - [ ] DCO `Signed-off-by` 与提交签名（GitHub Verified，PR 类必填）
+        - [ ] PR 描述或报告包含规范依据与 AI 使用声明
+    validations:
+      required: true
+
+  - type: textarea
+    id: verification
+    attributes:
+      label: 验证要求
+      description: 写明必须运行的命令和预期结果；测试类任务至少通过 Sail 和一个其他模型。
+      value: |
+        - `mise exec -- prek run`
+        - `EXTENSIONS=<suite> make sail spike`
+        - `make coverage EXTENSIONS=<suite>`（如涉及覆盖率）
+        - 检查 `tests/` 与 `coverpoints/` 的生成差异
+        - 确认 PR 描述引用规范依据并披露 AI 工具
+    validations:
+      required: true
+
+  - type: dropdown
+    id: difficulty
+    attributes:
+      label: 任务难度
+      description: 按任务复杂度和上游审查风险选择难度。
+      options:
+        - 低
+        - 中
+        - 高
+    validations:
+      required: true
+
+  - type: input
+    id: estimated_hours
+    attributes:
+      label: 预估工时
+      description: 填写大于 0 的小时数，可使用小数；DDL 在 `/confirm` 后按工作日历计算。
+      placeholder: "16"
+    validations:
+      required: true
+
+  - type: input
+    id: stake_points
+    attributes:
+      label: 质押积分
+      description: 填写大于 0 的整数。积分分两阶段发放：内部审核通过发放 40%，上游 PR 合并（或非 PR 任务获上游认可）后发放剩余 60%。
+      placeholder: "10"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: submission_mode
+    attributes:
+      label: 上游提交方式
+      description: 上游 PR 类任务必填；团队统一账号提交时，commit 作者和 Signed-off-by 仍为贡献者本人，并附 Co-authored-by。非 PR 任务选择“不适用”。
+      options:
+        - 团队统一账号提交（贡献者署名）
+        - 贡献者本人账号提交
+        - 不适用（非 PR 任务）
+    validations:
+      required: true
+
+  - type: input
+    id: contributor_identity
+    attributes:
+      label: 贡献者 Git 身份
+      description: 团队统一账号提交时必填；格式为 `姓名 <邮箱>`，邮箱应与 GitHub 已验证邮箱一致。
+      placeholder: "Jane Developer <jane@example.com>"
+
+  - type: input
+    id: coauthors
+    attributes:
+      label: 协作者 Co-authored-by
+      description: 可选；多个协作者用逗号分隔，格式为 `姓名 <邮箱>`。
+      placeholder: "Alice <alice@example.com>, Bob <bob@example.com>"
+
+  - type: textarea
+    id: ai_declaration
+    attributes:
+      label: AI 使用声明
+      description: 说明使用了哪些工具/agent、生成范围，以及贡献者如何理解和复核每一行代码。
+      placeholder: |
+        使用的 AI 工具：
+        生成/辅助的范围：
+        人工复核方式：
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: publisher_confirmations
+    attributes:
+      label: 发布者确认
+      description: 提交前请逐项确认；未全部勾选会被模板检测拒绝。
+      options:
+        - label: 上游 Issue（如适用）已获维护者同意，且本任务只对应一个上游 Issue
+          required: true
+        - label: 已阅读 `riscv/riscv-arch-test` 的 CONTRIBUTING.md 与 AGENTS.md（非 PR 任务以相关规范为准）
+          required: true
+        - label: 知悉完成标准（PR 类为关联 PR 全部合并，非 PR 类为内部验收 + 维护者确认上游认可）
+          required: true
+        - label: 知悉 DDL 只覆盖交付物完成，不包含上游审查等待时间
+          required: true
+        - label: 已确认贡献者具备 DCO 与提交签名条件（非 PR 任务如不涉及提交可忽略）
+          required: true
+        - label: 知悉积分按 40% / 60% 两阶段发放，第二阶段完成前不会发放剩余积分
+          required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: 补充信息
+      description: 依赖、参考资料、验收环境或其他说明；没有可留空。

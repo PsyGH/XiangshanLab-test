@@ -1,0 +1,28 @@
+name: ACT4 Issue Template Check
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  validate-task:
+    name: Validate ACT4 task request
+    if: startsWith(github.event.issue.title, '[ACT4 TASK]') && !github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    env:
+      ACT4_UPSTREAM_TOKEN: ${{ secrets.ACT4_UPSTREAM_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Check required ACT4 task fields
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const run = require('./.github/scripts/act4-issue-template-check.cjs');
+            await run({ github, context, core });
