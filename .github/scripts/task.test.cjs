@@ -121,7 +121,7 @@ test('已认领的范围和分值不能被静默替换，表单还原后可继�
   const body=i.body;p.comment('student','/assign');await p.process();
   i.body=body.replace('### 质押积分\n\n1','### 质押积分\n\n500');assert.equal((await p.process()).status,'invalid');
   i.body=body;p.comment('PsyGH','/confirm');assert.equal((await p.process()).status,'active');
-  assert.ok(parseForm(body.replace(sha,'abc')).errors.length);
+  assert.ok(parseForm(body.replace(`### 评审版本\n\n${sha}`,'### 评审版本\n\nabc')).errors.length);
 });
 
 

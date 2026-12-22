@@ -1,4 +1,4 @@
-name: 发布 ACT4 Review 任务（团队）
+name: 📋 任务发布 · ACT4 Review
 description: 每张任务单可覆盖整个上游 PR，也可只评审一条指令、一组用例或一个场景。
 title: "[TASK] Review: "
 body:
@@ -8,6 +8,27 @@ body:
         保留标题前缀，后面写明具体范围，例如「FCLASS.S 正零与负零用例」。同一 PR 可拆成多张独立认领和验收的任务单。
 
         同学在[待认领任务](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Favailable)下评论 `/assign` 后，机器人会提醒发布人。请发布人本人评论 `/confirm`。机器人确认指派成功后开始计时。
+  - type: dropdown
+    id: course_directory
+    attributes:
+      label: 所属目录
+      description: 按本单的主要评审内容选择 XiangShanLab 对应目录。
+      options:
+        - riscv-specification
+        - microarchitecture-analysis
+        - scenarios-analysis
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: 任务背景与目标
+      description: 交代改动背景、评审范围和重点问题，注明本单不涉及的内容。
+      placeholder: |
+        评审 FCLASS.S 正零、负零用例及对应的生成与检查逻辑。
+        验收时需能从波形定位两条用例的写回结果。无穷和 NaN 用例另行发布。
+    validations:
+      required: true
   - type: input
     id: upstream_pr
     attributes:
@@ -32,16 +53,6 @@ body:
     validations:
       required: true
   - type: textarea
-    id: scope
-    attributes:
-      label: 任务范围
-      description: 列出本单要检查的测试、代码入口和验收要求，说明哪些内容由其他任务覆盖。
-      placeholder: |
-        评审 FCLASS.S 正零、负零用例及对应的生成与检查逻辑。
-        验收时需能从波形定位两条用例的写回结果。无穷和 NaN 用例另行发布。
-    validations:
-      required: true
-  - type: textarea
     id: dut
     attributes:
       label: 香山验证条件
@@ -54,9 +65,9 @@ body:
       label: 交付清单
       description: 保留三项交付内容，可逐项补充本任务的验收要求。三份材料围绕同一批测试，在一个 PR 中提交。
       value: |
-        - [ ] 01 香山 RTL 场景分析报告
-        - [ ] 02 ACT4 测试形式化描述
-        - [ ] 03 上游评审意见
+        - [ ] [01 香山 RTL 场景分析报告](https://github.com/PsyGH/XiangshanLab-test/blob/master/XiangShanLab-user-guide/ACT4-user-guide/templates/review/01-香山RTL场景分析报告模板.md)
+        - [ ] [02 ACT4 测试形式化描述](https://github.com/PsyGH/XiangshanLab-test/blob/master/XiangShanLab-user-guide/ACT4-user-guide/templates/review/02-ACT4测试形式化描述模板.md)
+        - [ ] [03 上游评审意见](https://github.com/PsyGH/XiangshanLab-test/blob/master/XiangShanLab-user-guide/ACT4-user-guide/templates/review/03-ACT4上游评审意见模板.md)
     validations:
       required: true
   - type: dropdown
@@ -86,7 +97,7 @@ body:
     validations:
       required: true
   - type: textarea
-    id: references
+    id: notes
     attributes:
-      label: 对比基线与参考资料
+      label: 补充信息
       description: 如需回归对比，请给出基线 SHA。可附上测试计划、覆盖点、规范章节或其他任务链接。

@@ -13,7 +13,7 @@ async function setupLabels(github, repo) {
 
 async function run({github, context, core}) {
   const {repo, payload, eventName} = context;
-  const api = makeApi(github,context);
+  const api = makeApi(github,context,core);
   const init = eventName === 'push' || (eventName === 'workflow_dispatch' && payload.inputs?.action === 'demo');
   if (init) {
     await setupLabels(github,repo);
@@ -25,7 +25,7 @@ async function run({github, context, core}) {
       const links = demos.map((d,i) => {
         const label = i === 0 ? 'FMUL.S' : 'FADD.S';
         const hours = d.body.match(/^### 预估工时\s+([0-9.]+)/m)?.[1];
-        const length = hours ? ` · ${hours} 工时` : '';
+        const length = hours ? ` · ${hours} 小时` : '';
         return `[${label} · #${d.number}${length}](https://github.com/${repo.owner}/${repo.repo}/issues/${d.number})`;
       });
       const marker = '<!-- act4-demo-links -->';

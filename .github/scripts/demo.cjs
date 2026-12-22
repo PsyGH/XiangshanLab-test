@@ -22,6 +22,21 @@ function taskBody({op, fd, fs2, other}) {
 >
 > 在本单下评论 \`/assign\` 申请认领。由仓库所有者 PsyGH 评论 \`/confirm\` 确认。成为 Assignee 后，提交一个包含三份材料的 PR，再回到这里评论 \`/complete #交付PR号\`。
 
+### 所属目录
+
+riscv-specification
+
+### 任务背景与目标
+
+上游 PR riscv/riscv-arch-test#2618 调整了 NaN-boxing 测试。请判断这两条 ${instruction} 用例在处理器行为出错时，能否通过现有检查发现问题。
+
+仅评审 [\`${path}\` 第 33–57 行](${UPSTREAM}/blob/${SHA}/${path}#L33-L57) 的两条 ${instruction} 用例。${other} 另有任务，其他用例不在本单范围内。
+
+- \`cp_NaNBox_D_S\`：对照基线，说明为什么在运算前预写目的寄存器 \`${fd}\`，并检查结果如何被验证。
+- \`cp_fs1_badNB_D_S\`：只看第一条用例（\`fs1 = 0xffffefff00000000\`）。比较第二源寄存器 \`${fs2}\` 修改前后的取值，分析它是否影响测试发现问题的能力。
+
+围绕同一组用例交付 **01 香山 RTL 场景分析、02 ACT4 测试形式化描述、03 上游评审意见**。说明输入、预期结果、实际检查及其局限；未发现问题也可提交。03 只写评审草稿。
+
 ### 上游 PR
 
 ${UPSTREAM}/pull/2618
@@ -34,15 +49,6 @@ ${SHA}
 
 指定部分
 
-### 任务范围
-
-仅评审 [\`${path}\` 第 33–57 行](${UPSTREAM}/blob/${SHA}/${path}#L33-L57) 的两条 ${instruction} 用例。${other} 另有任务，其他用例不在本单范围内。
-
-- \`cp_NaNBox_D_S\`：对照基线，说明为什么在运算前预写目的寄存器 \`${fd}\`，并检查结果如何被验证。
-- \`cp_fs1_badNB_D_S\`：只看第一条用例（\`fs1 = 0xffffefff00000000\`）。比较第二源寄存器 \`${fs2}\` 修改前后的取值，分析它是否影响测试发现问题的能力。
-
-围绕同一组用例交付 **01 香山 RTL 场景分析、02 ACT4 测试形式化描述、03 上游评审意见**。说明输入、预期结果、实际检查及其局限；未发现问题也可提交。03 只写评审草稿。
-
 ### 香山验证条件
 
 参考香山昆明湖 V2（\`xiangshan-kmhv2\`）。若能实测，记录 RTL 版本、配置和用例定位方法，提供从操作数读入到结果写回及 \`fflags\` 检查的波形片段或逐周期记录。
@@ -51,9 +57,9 @@ ${SHA}
 
 ### 交付清单
 
-- [ ] 01 香山 RTL 场景分析报告
-- [ ] 02 ACT4 测试形式化描述
-- [ ] 03 上游评审意见
+- [ ] [01 香山 RTL 场景分析报告](https://github.com/PsyGH/XiangshanLab-test/blob/master/XiangShanLab-user-guide/ACT4-user-guide/templates/review/01-香山RTL场景分析报告模板.md)
+- [ ] [02 ACT4 测试形式化描述](https://github.com/PsyGH/XiangshanLab-test/blob/master/XiangShanLab-user-guide/ACT4-user-guide/templates/review/02-ACT4测试形式化描述模板.md)
+- [ ] [03 上游评审意见](https://github.com/PsyGH/XiangshanLab-test/blob/master/XiangShanLab-user-guide/ACT4-user-guide/templates/review/03-ACT4上游评审意见模板.md)
 
 ### 任务难度
 
@@ -67,7 +73,7 @@ ${SHA}
 
 1
 
-### 对比基线与参考资料
+### 补充信息
 
 - [基线文件](${UPSTREAM}/blob/${BASE}/${path})：\`${BASE}\`。以上评审版本为历史合并快照。
 - [香山运行说明](${UPSTREAM}/blob/019bdb6c0f78f13fd4908090f79bf35cfc90dd5a/config/cores/xiangshan/README.md)（较新版本，仅作环境参考）。
@@ -85,9 +91,9 @@ async function ensureDemo({github, context}) {
     const found = existing.find(issue => isDemo(issue) && issue.body.includes(marker(demo.op)));
     const title = `[TASK] Review: 演练 · ${demo.op.toUpperCase()}.S 的两条 NaN-boxing 用例`;
     if (found) {
-      // Upgrade only the untouched first-release demos. Never rewrite an active task.
-      if (found.state === 'open' && found.title.startsWith('[ACT4 TASK] [Review] 演练') &&
-          found.body.includes('### 期限（天）') && found.assignees?.length === 0 &&
+      // Upgrade only unclaimed demos with just the initial bot comment. Never rewrite an active task.
+      if (found.state === 'open' && (found.title.startsWith('[ACT4 TASK] [Review] 演练') || found.title === title) &&
+          !found.body.includes('### 任务背景与目标') && found.assignees?.length === 0 &&
           found.labels?.some(l=>l.name==='act4/available') && found.comments === 1) {
         const {data} = await github.rest.issues.update({owner,repo,issue_number:found.number,title,body:taskBody(demo)});
         result.push(data);

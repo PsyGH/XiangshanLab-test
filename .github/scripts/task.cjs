@@ -5,6 +5,7 @@ const {validateDelivery, reviewSummary} = require('./delivery.cjs');
 const {isDemo} = require('./demo.cjs');
 const BOT = 'github-actions[bot]';
 const timing = require('./task-deadline.cjs');
+const assign = require('./task-assignment.cjs');
 const PREFIX = '[TASK] Review: ';
 const LEGACY = '[ACT4 TASK] [Review] ';
 const isReview = issue => issue.title.startsWith(PREFIX) || issue.title.startsWith(LEGACY);
@@ -35,7 +36,11 @@ function parseForm(body, legacy = false) {
   const sha = section('评审版本').toLowerCase();
   if (!/^[a-f0-9]{40}$/.test(sha)) errors.push('评审版本应为 40 位提交 SHA。');
   if (!['指定部分','整个 PR'].includes(section('范围类型'))) errors.push('请选择范围类型。');
-  for (const key of ['任务范围','香山验证条件']) {
+  const original = sections.has('任务范围') && !sections.has('任务背景与目标');
+  if (!original && !['riscv-specification','microarchitecture-analysis','scenarios-analysis'].includes(section('所属目录'))) {
+    errors.push('请选择所属目录。');
+  }
+  for (const key of [original ? '任务范围' : '任务背景与目标','香山验证条件']) {
     if (!section(key) || section(key) === '_No response_') errors.push(`请填写「${key}」。`);
   }
   function integer(key,max) {
@@ -57,8 +62,10 @@ function parseForm(body, legacy = false) {
   try { hours = timing.estimatedHours(body); } catch (err) { errors.push(err.message); }
   const checklist = section('交付清单').replace(/\[[xX]\]/g,'[ ]');
   if ((checklist.match(/^\s*[-*] \[ \] \S/gm) || []).length < 3) errors.push('请在交付清单列出三份 Review 材料。');
+  const scope = original ? [section('任务范围'),section('香山验证条件'),section('对比基线与参考资料')]
+    : [section('任务背景与目标'),section('香山验证条件'),section('补充信息'),section('所属目录')];
   const fingerprint = createHash('sha256').update(JSON.stringify([upstream,sha,hours,points,level,checklist,
-    section('范围类型'),section('任务范围'),section('香山验证条件'),section('对比基线与参考资料')])).digest('hex');
+    section('范围类型'),...scope])).digest('hex');
   return {errors, spec:{upstream:Number(upstream),sha,hours,points,fingerprint}};
 }
 
@@ -96,7 +103,7 @@ function statusBody(s) {
   return text.join('\n\n');
 }
 
-function makeApi(github, context) {
+function makeApi(github, context, core = {setFailed: message=>{throw new Error(message);}}) {
   const repo = context.repo;
   const {issues,pulls} = github.rest;
   const list = (fn,params) => github.paginate(fn, {...repo, per_page:100, ...params});
@@ -168,6 +175,7 @@ function makeApi(github, context) {
           if (op === 'unclaim') {
             if (!s.claimant || (!mine && !team) || s.pr) await reply('仅认领人或维护者可在交付前退领。');
             else {
+              await post(`<!-- task-assignment:failed claimant=${s.claimant} -->\n@${s.claimant} 已退领，任务重新开放。`);
               delete s.claimant; delete s.due; delete s.reminder; delete s.claimedAt;
               if (issue.assignees?.some(a=>same(a.login, s.assigned))) {
                 await issues.removeAssignees({...params,assignees:[s.assigned]});
@@ -178,42 +186,23 @@ function makeApi(github, context) {
             continue;
           }
           if (errors.length) { await reply('请先由团队修正任务表单。'); continue; }
-          if (op === 'assign') {
-            if (issue.assignees?.length || s.due) { await reply('该任务已经分配，请选择其他待认领任务。'); continue; }
-            if (s.claimant) { await reply(`@${s.claimant} 的认领申请正在等待发布人确认。`); continue; }
-            s.claimant = actor;
-            await post(`<!-- task-assignment:pending claimant=${actor} -->\n@${publisher}，@${actor} 请求认领该任务。请回复 \`/confirm\` 确认。`);
-          } else if (op === 'confirm') {
-            if (!same(actor,publisher)) { await reply(`只有本单发布人 @${publisher} 可以确认认领。`); continue; }
-            if (!s.claimant || s.due) { await reply('当前没有等待确认的认领申请。'); continue; }
-            const candidate = s.claimant;
-            const conflict = issue.assignees?.some(a=>!same(a.login,candidate));
-            let assigned = false;
-            if (!conflict) {
-              try {
-                if (!issue.assignees?.some(a=>same(a.login,candidate))) {
-                  await issues.addAssignees({...params,assignees:[candidate]});
-                }
-                const {data:fresh} = await issues.get(params);
-                issue.assignees = fresh.assignees;
-                assigned = fresh.assignees.length === 1 && same(fresh.assignees[0].login,candidate);
-              } catch (err) {
-                if (![403,422].includes(err.status)) throw err;
-              }
+          if (op === 'assign' || op === 'confirm') {
+            // Reuse XiangShanLab's claim comments and Assignee verification. Only
+            // bot-created rehearsal tasks delegate /confirm to the repository owner.
+            const result = await assign({github,core,publisher,now:new Date(now),
+              legacyHours:issue.title.startsWith(LEGACY) ? s.spec.hours : undefined,
+              context:{repo,payload:{issue,comment:c}}});
+            if (result?.pending) s.claimant = result.pending;
+            if (result?.failed) delete s.claimant;
+            if (result?.record) {
+              const confirmed = result.record;
+              s.claimant = s.assigned = confirmed.claimant;
+              s.claimedAt = confirmed.claimedAt;
+              s.due = Date.parse(confirmed.deadline);
+              issue.assignees = [{login:s.assigned}];
             }
-            if (!assigned) {
-              delete s.claimant;
-              const reason = conflict ? '任务已有其他执行人，请发布人核对。' : '请确认该同学具有仓库协作权限后重新评论 `/assign`。';
-              await post(`<!-- task-assignment:failed claimant=${candidate} -->\n未能将 @${candidate} 设为 Assignee，尚未开始计时。${reason}`);
-              continue;
-            }
-            const confirmed = timing.makeRecord(candidate,s.spec.hours,new Date(now));
-            s.assigned = candidate;
-            s.claimedAt = confirmed.claimedAt;
-            s.due = Date.parse(confirmed.deadline);
-            await post(`<!-- task-assignment:resolved claimant=${candidate} -->\n${timing.recordMarker(confirmed)}\n认领已确认：@${candidate} 现为该任务的执行人。\n\n认领时间：${timing.format(confirmed.claimedAt)} · 预估工时：${confirmed.estimatedHours} 小时。\n\n截止时间：**${chinaTime(s.due)}**。仅计算工作日 09:00–17:00。`);
           } else if (op === 'complete') {
-            if (!mine || !s.due) { await reply('只有已确认的认领人可以申请验收。'); continue; }
+            if (!mine || !s.due || !issue.assignees.some(a=>same(a.login,actor))) { await reply('只有已确认的当前 Assignee 可以申请验收。'); continue; }
             if (s.pr) { await reply(`本单已关联 #${s.pr}，请在原 PR 补充或使用 \`/sync\`。`); continue; }
             if (!command[2]) { await reply('请注明交付 PR 号，例如 `/complete #318`。'); continue; }
             try {

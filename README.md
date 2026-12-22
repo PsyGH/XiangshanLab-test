@@ -32,7 +32,7 @@ external-contribution-project/ACT4/review/PR-2618/task-301/
 
 ## 团队如何发布和验收
 
-[团队成员](./.github/act4-maintainers.json)通过[Review 任务表单](https://github.com/PsyGH/XiangshanLab-test/issues/new?template=review.yml)发布任务，保留标题前缀 `[TASK] Review: `，明确范围、交付清单、难度、预估工时和质押积分。只有发布人可以确认认领。预估工时按北京时间周一至周五 09:00–17:00 累计，等待确认期间不计时。
+[团队成员](./.github/act4-maintainers.json)通过[Review 任务表单](https://github.com/PsyGH/XiangshanLab-test/issues/new?template=review.yml)发布任务，保留标题前缀 `[TASK] Review: `，在「任务背景与目标」中写清范围和评审重点，填入上游 PR、评审版本及香山验证条件。交付清单已附三份模板，可按本单补充验收要求。只有发布人可以确认认领。预估工时按北京时间周一至周五 09:00–17:00 累计，等待确认期间不计时。
 
 由认领人以外的两位维护者审核交付 PR 的最新提交，01、02 各至少一人通过，03 两人均通过。具体格式见[审核示例](./TESTING.md#审核示例)。
 
