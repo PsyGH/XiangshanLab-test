@@ -167,6 +167,26 @@ test('只受理团队发布的 Review 单，独立跟进单不走学生流程；
   i.title='[ACT4 TASK] [PR] 编写测试';assert.equal(await p.process(),undefined);
 });
 
+test('非授权作者复制完整表单及演练标记也不能发布到大厅或 Project，授权作者可以发布',async ()=>{
+  const p=await pilot(), original=p.store.get(1);
+  const create=login=>{
+    const {data:{number}}=p.issues.create({title:'[TASK] Review: 授权检查',body:original.body});
+    const issue=p.store.get(number);
+    issue.user=actor(login);
+    return issue;
+  };
+  const denied=create('student'),allowed=create('xyz517');
+  p.issues.addLabels({issue_number:denied.number,labels:['act4/review-task','act4/available']});
+  p.comment('student','/assign',denied.number);
+  const items=await p.sync();
+  assert.equal(denied.state,'closed');assert.deepEqual(denied.labels,[]);
+  assert.deepEqual(denied.assignees,[]);
+  assert.ok(!items.some(i=>i.number===denied.number));
+  assert.ok(!p.store.get(3).body.includes(`ACT4-${denied.number}]`));
+  assert.equal(items.find(i=>i.number===allowed.number).status,'available');
+  assert.ok(p.store.get(3).body.includes(`ACT4-${allowed.number}]`));
+});
+
 test('已认领的范围和分值不能被静默替换，表单还原后可继续',async ()=>{
   const p=await pilot();const i=p.store.get(1);i.user=actor('PsyGH');
   const body=i.body;p.comment('student','/assign');await p.process();

@@ -1,5 +1,6 @@
 'use strict';
 
+const {CREATE_REVIEW} = require('./board.cjs');
 const REPO = 'PsyGH/XiangshanLab-test';
 const TITLE = 'ACT4 任务看板 · XiangshanLab-test';
 const PROGRESS = '任务进度';
@@ -44,10 +45,11 @@ async function dedicatedProject(github, repo) {
 async function projectFields(github, projectId) {
   // On a new project, field(name:...) raises NOT_FOUND instead of returning null.
   const fields = new Map();
-  let after, view;
+  let after, view, readme;
   do {
     const {node} = await github.graphql(`query ProjectFields($projectId:ID!, $after:String) {
       node(id:$projectId) { ... on ProjectV2 {
+        readme
         fields(first:100, after:$after) {
           pageInfo { hasNextPage endCursor }
           nodes {
@@ -61,6 +63,7 @@ async function projectFields(github, projectId) {
         } }
       } }
     }`, {projectId,after});
+    readme = node.readme || '';
     for (const field of node.fields.nodes) if (field) fields.set(field.name,field);
     view = node.views.nodes.find(v=>v?.name===VIEW);
     after = node.fields.pageInfo.hasNextPage && node.fields.pageInfo.endCursor;
@@ -69,7 +72,7 @@ async function projectFields(github, projectId) {
   if ((progress && progress.dataType!=='SINGLE_SELECT') || (due && due.dataType!=='DATE')) {
     throw new Error('任务进度或截止日期字段配置不兼容，请在项目中核对');
   }
-  return {progress,due,view};
+  return {progress,due,view,readme};
 }
 
 async function syncProject({github,repo,items,info}) {
@@ -150,6 +153,15 @@ async function syncProject({github,repo,items,info}) {
     }
   }
   const grouped = view?.layout === 'BOARD_LAYOUT' && view.verticalGroupByFields?.nodes[0]?.id === progress.id;
+  // Publishing uses the Issue author's identity. Project write access is unnecessary.
+  if (!existing.readme.includes(CREATE_REVIEW)) {
+    const guide = `**[创建 Review 任务（仅限授权成员）](${CREATE_REVIEW})**\n\n` +
+      '点击卡片进入任务 Issue，在评论中申请认领或验收。任务进度和截止日期由机器人根据 Issue 和交付 PR 自动更新。';
+    const readme = existing.readme ? `${existing.readme}\n\n${guide}` : guide;
+    await github.graphql(`mutation PublishGuide($input:UpdateProjectV2Input!) {
+      updateProjectV2(input:$input) { projectV2 { id } }
+    }`, {input:{projectId,readme}});
+  }
   const url = view?.number ? `${project.url}/views/${view.number}` : project.url;
   info?.(`ACT4 任务看板：${url}（已同步 ${items.length} 项任务）`);
   info?.(`ACT4 分栏：${grouped ? '任务进度' : '未确认'}；已有卡片进度一致：${current.slice(0,20).join(',')}`);

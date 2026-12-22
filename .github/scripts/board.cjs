@@ -4,6 +4,7 @@ const REPO = 'PsyGH/XiangshanLab-test';
 const TITLE = '[ACT4] 社区任务大厅';
 const MARKER = '<!-- act4-community-board:v1 -->';
 const HOME = `https://github.com/${REPO}`;
+const CREATE_REVIEW = `${HOME}/issues/new?template=review.yml`;
 // The redirect domain avoids a new cross-reference on each individual task.
 const LINK = `https://redirect.github.com/${REPO}`;
 const STATES = {
@@ -49,12 +50,12 @@ function render(items) {
   const waiting = pick('invalid', 'unconfigured');
   const archived = pick('completed', 'closed');
   const lines = [MARKER,
-    `**[认领任务](${search('is:open label:act4/available')})**　·　[我的任务](${search(`is:open ${allTasks} assignee:@me`)})　·　[团队发布任务](${HOME}/issues/new/choose)　·　[全部任务](${search(allTasks)})`,
+    `**[待认领](${search('is:open label:act4/available')})**　·　[我的任务](${search(`is:open ${allTasks} assignee:@me`)})　·　[全部任务](${search(allTasks)})　·　[创建 Review 任务（仅限授权成员）](${CREATE_REVIEW})`,
     '## 任务概览',
     '| 🟢 待认领 | 🔵 认领与执行 | 🟣 验收中 | ✅ 已完成 |\n| :---: | :---: | :---: | :---: |\n' +
       `| **${available.length}** | **${active.length}** | **${review.length}** | **${pick('completed').length}** |`,
     '> 点击任务编号查看范围和要求，在对应任务单评论 `/assign`。发布人 `/confirm` 后开始计时。\n' +
-    '> 本页自动更新，请在各自任务单内沟通。所有截止时间均为北京时间。',
+    '> 任务进度由机器人根据 Issue 和交付 PR 自动更新。所有截止时间均为北京时间。',
   ];
   // Keep the newest tasks visible and leave room for headings and overflow links
   // below GitHub's issue-body limit. Counts always describe the complete list.
@@ -103,4 +104,4 @@ async function syncBoard({github, repo, items, all}) {
   return {number:board.number, html_url:board.html_url};
 }
 
-module.exports = {syncBoard};
+module.exports = {syncBoard, CREATE_REVIEW};

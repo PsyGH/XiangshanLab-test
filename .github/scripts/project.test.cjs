@@ -26,7 +26,13 @@ function fixture() {
       case 'ProjectFields': {
         if (/\bfield\s*\(/.test(query) && (!fields.progress || !fields.due)) throw new Error('NOT_FOUND: ProjectV2Field');
         const list = after ? page(Object.values(fields)) : page([{name:'Status',id:'builtin'}],'custom');
-        return {node:{fields:list,views:{nodes:views}}};
+        return {node:{fields:list,views:{nodes:views},readme:projects[0].readme}};
+      }
+      case 'PublishGuide': {
+        assert.deepEqual(Object.keys(input).sort(), ['projectId','readme']);
+        assert.equal(input.projectId,projects[0].id);
+        projects[0].readme=input.readme;
+        return {updateProjectV2:{projectV2:{id:input.projectId}}};
       }
       case 'CreateField': {
         const key=input.dataType==='DATE'?'due':'progress';
@@ -90,6 +96,19 @@ test('首次初始化中断后复用已建项目，仅补齐缺失字段，遇�
   f.writes.length=0;
   await assert.rejects(f.sync(),/不兼容/);
   assert.deepEqual(f.writes,[]);
+});
+
+test('保留项目原说明，发布入口只添加一次，误拖卡片不能改变任务状态或截止日',async ()=>{
+  const f=fixture();await f.sync();
+  const project=f.projects[0],card=f.cards[0];
+  project.readme='已有的项目说明';
+  card.progress.optionId='option-已完成';card.due.date='2026-12-01';
+  f.writes.length=0;
+  await f.sync();await f.sync();
+  assert.match(project.readme,/^已有的项目说明\n\n.*\/issues\/new\?template=review\.yml/);
+  assert.deepEqual(f.writes,['SetField','SetField','PublishGuide']);
+  assert.equal(card.progress.optionId,'option-进行中');
+  assert.equal(card.due.date,'2027-01-01');
 });
 
 test('禁止对其他仓库、非 owner 令牌、公开或未独占关联的同名项目执行写入', async ()=>{

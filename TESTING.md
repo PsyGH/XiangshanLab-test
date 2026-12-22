@@ -47,6 +47,16 @@
 
 ## Projects
 
+### 发布权限和看板权限
+
+在任务大厅或 Project 的说明中点击「创建 Review 任务」，填写 Issue 表单。机器人按 [授权名单](./.github/act4-maintainers.json) 核对 Issue 作者。表单链接对能查看页面的人可见，未授权账号提交的 Review 任务单会被自动关闭，不会进入大厅或同步到 Project。
+
+在 Project 右上角 **… → Settings → Manage access** 将普通同学和发布人的项目角色设为 **Read**。发布人不需要项目写权限。项目角色和仓库权限分开管理，详见 [GitHub 项目权限说明](https://docs.github.com/en/issues/planning-and-tracking-with-projects/managing-your-project/managing-access-to-your-projects)。
+
+所有者和具有 Write / Admin 权限的账号仍可拖动卡片。拖动不会触发认领、验收或计分。若误拖，在对应任务 Issue 评论 `/sync`，机器人会按任务记录恢复进度和截止日期。日常可使用没有拖动操作的[社区任务大厅](https://github.com/PsyGH/XiangshanLab-test/issues/3)。
+
+### 启用同步
+
 仓库首页的「社区任务大厅」由机器人维护，使用者只需能访问本仓库。每张任务以本仓库 Issue 号标识。认领、退领和验收请在对应任务单操作，工作流完成后刷新大厅。用两张演练单测试时，认领第一张后应只剩第二张待认领，退领后第一张应重新出现。
 
 团队还可以启用独立的私有 GitHub Project。这个步骤仅需仓库所有者操作一次：

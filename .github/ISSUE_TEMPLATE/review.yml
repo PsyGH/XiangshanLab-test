@@ -1,10 +1,12 @@
-name: 📋 任务发布 · ACT4 Review
-description: 每张任务单可覆盖整个上游 PR，也可只评审一条指令、一组用例或一个场景。
+name: 📋 创建 ACT4 Review 任务（仅限授权成员）
+description: 仅限授权成员发布。认领已有任务请在对应的任务单评论 /assign。
 title: "[TASK] Review: "
 body:
   - type: markdown
     attributes:
       value: |
+        **仅限[授权成员](https://github.com/PsyGH/XiangshanLab-test/blob/master/.github/act4-maintainers.json)发布。** 其他账号提交的任务单将自动关闭。认领任务请前往[社区任务大厅](https://github.com/PsyGH/XiangshanLab-test/issues/3)。
+
         **所属目录：`ACT4-Contribution`**（所有 ACT4 任务统一归档于此）
 
         保留标题前缀，后面写明具体范围，例如「FCLASS.S 正零与负零用例」。同一 PR 可拆成多张独立认领和验收的任务单。
