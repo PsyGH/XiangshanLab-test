@@ -38,7 +38,7 @@ ACT4-Contribution/Review/2618/0/
 
 ## 团队如何发布和验收
 
-[配置私有 Projects 看板（可选）](./TESTING.md#projects) · [待确认认领](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Freview-task%20label%3Aact4%2Fpending) · [待验收](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Freview-task%20label%3Aact4%2Freview) · [待合并](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Freview-task%20label%3Aact4%2Fready)
+[配置 Projects 看板（可选）](./TESTING.md#projects) · [待确认认领](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Freview-task%20label%3Aact4%2Fpending) · [待验收](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Freview-task%20label%3Aact4%2Freview) · [待合并](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Freview-task%20label%3Aact4%2Fready)
 
 [团队成员](./.github/act4-maintainers.json)通过[Review 任务表单](https://github.com/PsyGH/XiangshanLab-test/issues/new?template=review.yml)发布任务。所有 ACT4 任务的所属目录固定为 `ACT4-Contribution`，无需选择或填写。保留标题前缀 `[TASK] Review: `，在「任务背景与目标」中写清范围和评审重点，填入上游 PR、评审版本及香山验证条件。拆分任务时，从 `0` 起分配序号。交付清单已附三份模板，可按本单补充验收要求。只有发布人可以确认认领。预估工时按北京时间周一至周五 09:00–17:00 累计，等待确认期间不计时。
 

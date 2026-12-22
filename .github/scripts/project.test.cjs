@@ -7,7 +7,7 @@ const repo = {owner:'PsyGH',repo:'XiangshanLab-test'};
 const task = {nodeId:'I_1',number:1,type:'Review',status:'active',due:Date.parse('2026-12-31T16:30:00Z')};
 const page = (nodes,cursor)=>({nodes,pageInfo:{hasNextPage:!!cursor,endCursor:cursor}});
 function fixture() {
-  const repository = {id:'R',nameWithOwner:'PsyGH/XiangshanLab-test'};
+  const repository = {id:'R',nameWithOwner:'PsyGH/XiangshanLab-test',visibility:'PRIVATE'};
   const viewer = {id:'U',login:'PsyGH'};
   const projects=[], cards=[], views=[], writes=[];
   const fields={};
@@ -63,7 +63,7 @@ function fixture() {
     },
   };
   const sync=(items=[task])=>syncProject({github,repo,items});
-  return {sync,github,viewer,projects,cards,writes,views,fields};
+  return {sync,github,viewer,repository,projects,cards,writes,views,fields};
 }
 
 test('同仓两项任务入板；北京时间跨年，分页重跑无写入，退领清除截止日', async ()=>{
@@ -111,7 +111,23 @@ test('保留项目原说明，发布入口只添加一次，误拖卡片不能�
   assert.equal(card.due.date,'2027-01-01');
 });
 
-test('禁止对其他仓库、非 owner 令牌、公开或未独占关联的同名项目执行写入', async ()=>{
+test('只在仓库也公开时同步公开看板，不改变可见性',async ()=>{
+  const f=fixture();await f.sync();
+  f.projects[0].public=true;
+  f.writes.length=0;
+  for(const visibility of ['PRIVATE','INTERNAL',undefined]) {
+    f.repository.visibility=visibility;
+    await assert.rejects(f.sync([{...task,status:'review'}]),/公开看板/);
+  }
+  assert.deepEqual(f.writes,[]);
+  f.repository.visibility='PUBLIC';
+  await f.sync([{...task,status:'review'}]);
+  assert.deepEqual(f.writes,['SetField']);
+  assert.equal(f.cards[0].progress.optionId,'option-待验收');
+  assert.equal(f.projects[0].public,true);
+});
+
+test('禁止对其他仓库、非 owner 令牌、可见性不匹配或未独占关联的同名项目执行写入', async ()=>{
   const f=fixture();
   await assert.rejects(syncProject({github:f.github,repo:{...repo,repo:'other'},items:[]}),/仅允许/);
   f.viewer.login='other';await assert.rejects(f.sync(),/所有者/);assert.deepEqual(f.writes,[]);

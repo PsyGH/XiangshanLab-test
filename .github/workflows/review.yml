@@ -57,7 +57,7 @@ jobs:
             if (items && process.env.PROJECT_ENABLED === 'true') {
               core.setOutput('cards', items.map(({number,nodeId,status,due}) => ({number,nodeId,status,due})));
             }
-      - name: Sync private GitHub Project (optional)
+      - name: Sync GitHub Project (optional)
         if: steps.tasks.outputs.cards != ''
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
@@ -96,7 +96,7 @@ jobs:
             if (items && process.env.PROJECT_ENABLED === 'true') {
               core.setOutput('cards', items.map(({number,nodeId,status,due}) => ({number,nodeId,status,due})));
             }
-      - name: Sync private GitHub Project (optional)
+      - name: Sync GitHub Project (optional)
         if: steps.tasks.outputs.cards != ''
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:

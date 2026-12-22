@@ -22,7 +22,7 @@ async function dedicatedProject(github, repo) {
         pageInfo { hasNextPage endCursor }
         nodes { id number url title public closed owner { id } repositories(first:2) { totalCount nodes { id } } }
       } }
-      repository(owner:$owner,name:$repo) { id nameWithOwner }
+      repository(owner:$owner,name:$repo) { id nameWithOwner visibility }
     }`, {owner:repo.owner,repo:repo.repo,after}));
     if (viewer.login !== repo.owner || repository?.nameWithOwner !== REPO) throw new Error('需要测试仓库所有者的 Projects 授权');
     matches.push(...viewer.projectsV2.nodes.filter(p=>p?.title===TITLE));
@@ -35,9 +35,11 @@ async function dedicatedProject(github, repo) {
       id number url title public closed owner { id } repositories(first:2) { totalCount nodes { id } }
     } }
   }`, {input:{ownerId:viewer.id, repositoryId:repository.id, title:TITLE}})).createProjectV2.projectV2;
-  if (project.title!==TITLE || project.public!==false || project.closed!==false || project.owner.id!==viewer.id ||
+  // Never publish a private/internal repository's task metadata to a public board.
+  const visibilityOK = project.public === false || (project.public === true && repository.visibility === 'PUBLIC');
+  if (project.title!==TITLE || !visibilityOK || project.closed!==false || project.owner.id!==viewer.id ||
       project.repositories.totalCount!==1 || project.repositories.nodes[0]?.id!==repository.id) {
-    throw new Error('同名项目必须为仓库所有者的开放私有项目，且只关联本测试仓库');
+    throw new Error('同名项目须由仓库所有者持有、未关闭且仅关联本测试仓库；公开看板只能同步公开仓库');
   }
   return {project,viewer};
 }
