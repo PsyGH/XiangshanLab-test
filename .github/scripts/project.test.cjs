@@ -8,7 +8,7 @@ const task = {nodeId:'I_1',number:1,type:'Review',status:'active',due:Date.parse
 const page = (nodes,cursor)=>({nodes,pageInfo:{hasNextPage:!!cursor,endCursor:cursor}});
 function fixture() {
   const repository = {id:'R',nameWithOwner:'PsyGH/XiangshanLab-test'};
-  const viewer = {id:'U',login:'PsyGH',databaseId:44};
+  const viewer = {id:'U',login:'PsyGH'};
   const projects=[], cards=[], views=[], writes=[];
   const fields={};
   const github = {
@@ -50,8 +50,9 @@ function fixture() {
     async request(route,params){
       writes.push('CreateView');
       assert.match(route,/^POST .*projectsV2.*views$/);
-      assert.equal(params.project_number,8);assert.equal(params.layout,'board');
-      assert.deepEqual(params.vertical_group_by,[77]);views.push({name:params.name,number:2});
+      assert.equal(params.user_id,viewer.login);assert.equal(params.project_number,8);assert.equal(params.layout,'board');
+      assert.deepEqual(params.vertical_group_by,[77]);
+      views.push({name:params.name,number:2,layout:'BOARD_LAYOUT',verticalGroupByFields:{nodes:[{id:'progress'}]}});
       return {data:{number:2}};
     },
   };

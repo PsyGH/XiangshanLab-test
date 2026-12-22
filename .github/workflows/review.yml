@@ -66,7 +66,7 @@ jobs:
           github-token: ${{ secrets.ACT4_PROJECT_TOKEN }}
           script: |
             const items = JSON.parse(process.env.PROJECT_CARDS);
-            const {url} = await require('./.github/scripts/project.cjs').syncProject({github,repo:context.repo,items});
+            const {url} = await require('./.github/scripts/project.cjs').syncProject({github,repo:context.repo,items,info:core.info});
             await core.summary.addLink('ACT4 任务看板', url).addRaw(` · ${items.length} 项任务`).write();
 
   deploy:
@@ -105,5 +105,5 @@ jobs:
           github-token: ${{ secrets.ACT4_PROJECT_TOKEN }}
           script: |
             const items = JSON.parse(process.env.PROJECT_CARDS);
-            const {url} = await require('./.github/scripts/project.cjs').syncProject({github,repo:context.repo,items});
+            const {url} = await require('./.github/scripts/project.cjs').syncProject({github,repo:context.repo,items,info:core.info});
             await core.summary.addLink('ACT4 任务看板', url).addRaw(` · ${items.length} 项任务`).write();

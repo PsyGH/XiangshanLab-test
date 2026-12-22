@@ -17,7 +17,7 @@ async function dedicatedProject(github, repo) {
   const matches = [];
   do {
     ({viewer,repository} = await github.graphql(`query FindProject($owner:String!, $repo:String!, $after:String) {
-      viewer { id login databaseId projectsV2(first:50, after:$after) {
+      viewer { id login projectsV2(first:50, after:$after) {
         pageInfo { hasNextPage endCursor }
         nodes { id number url title public closed owner { id } repositories(first:2) { totalCount nodes { id } } }
       } }
@@ -55,7 +55,10 @@ async function projectFields(github, projectId) {
             ... on ProjectV2SingleSelectField { options { id name } }
           }
         }
-        views(first:100) { nodes { name number } }
+        views(first:100) { nodes {
+          name number layout
+          verticalGroupByFields(first:1) { nodes { ... on ProjectV2FieldCommon { id } } }
+        } }
       } }
     }`, {projectId,after});
     for (const field of node.fields.nodes) if (field) fields.set(field.name,field);
@@ -69,7 +72,7 @@ async function projectFields(github, projectId) {
   return {progress,due,view};
 }
 
-async function syncProject({github,repo,items}) {
+async function syncProject({github,repo,items,info}) {
   const {project,viewer} = await dedicatedProject(github,repo);
   const projectId = project.id;
   const existing = await projectFields(github,projectId);
@@ -114,6 +117,7 @@ async function syncProject({github,repo,items}) {
       throw new Error('任务来源不匹配，拒绝加入项目');
     }
   }
+  const current = [];
   for (const task of items) {
     const option = options.get(STATES[task.status]?.[0]);
     if (!option) throw new Error(`未知的任务状态：#${task.number}`);
@@ -124,6 +128,7 @@ async function syncProject({github,repo,items}) {
       updateProjectV2ItemFieldValue(input:$input) { clientMutationId }
     }`, {input:{projectId,itemId:card.id,fieldId,value}});
     if (card.progress?.optionId!==option) await set(progress.id,{singleSelectOptionId:option});
+    else current.push(`#${task.number}:${task.status}`);
     const date = Number.isFinite(task.due) ? new Date(task.due+8*3600000).toISOString().slice(0,10) : null;
     if (date && date!==card.due?.date) await set(due.id,{date});
     if (!date && card.due?.date) await github.graphql(`mutation ClearDate($input:ClearProjectV2ItemFieldValueInput!) {
@@ -132,20 +137,22 @@ async function syncProject({github,repo,items}) {
   }
 
   // GraphQL view creation does not currently expose vertical grouping.
-  let viewNumber = existing.view?.number;
-  if (!existing.view && progress.databaseId && viewer.databaseId) {
+  let view = existing.view;
+  if (!view && progress.databaseId) {
     try {
-      const {data} = await github.request('POST /users/{user_id}/projectsV2/{project_number}/views', {
-        user_id:String(viewer.databaseId), project_number:project.number, name:VIEW, layout:'board',
+      await github.request('POST /users/{user_id}/projectsV2/{project_number}/views', {
+        user_id:viewer.login, project_number:project.number, name:VIEW, layout:'board',
         vertical_group_by:[progress.databaseId], headers:{'X-GitHub-Api-Version':'2026-03-10'},
       });
-      viewNumber = data.number ?? data.value?.number;
+      ({view} = await projectFields(github,projectId));
     } catch (error) {
       console.warn(`任务已同步，无法创建分栏视图（${error.status || '请求失败'}），可在项目中按「${PROGRESS}」分栏。`);
     }
   }
-  const url = viewNumber ? `${project.url}/views/${viewNumber}` : project.url;
-  console.info(`ACT4 任务看板：${url}（已同步 ${items.length} 项任务）`);
+  const grouped = view?.layout === 'BOARD_LAYOUT' && view.verticalGroupByFields?.nodes[0]?.id === progress.id;
+  const url = view?.number ? `${project.url}/views/${view.number}` : project.url;
+  info?.(`ACT4 任务看板：${url}（已同步 ${items.length} 项任务）`);
+  info?.(`ACT4 分栏：${grouped ? '任务进度' : '未确认'}；已有卡片进度一致：${current.slice(0,20).join(',')}`);
   return {url,number:project.number};
 }
 module.exports = {syncProject};
