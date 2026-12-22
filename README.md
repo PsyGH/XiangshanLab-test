@@ -10,7 +10,7 @@
 
 ## 同学如何参与
 
-1. **认领。** 阅读[待认领任务](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Favailable)的范围和香山验证条件，在选中的 Issue 下单独评论 `/assign`。维护者评论 `/confirm` 后开始计时。任务单中的状态评论会显示认领人、截止日期和验收结果。
+1. **认领。** 阅读[待认领任务](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Favailable)的范围和香山验证条件，在选中的 Issue 下单独评论 `/assign`。机器人会提醒发布人评论 `/confirm`，确认你已成为 Assignee 后才开始计时。截止时间和验收结果见任务单中的状态评论。
 2. **提交。** 按任务指定的上游版本，针对同一批用例完成下表三份材料。由认领人向本仓库 `master` 分支发起一个非草稿 PR，按 [PR 模板](./.github/pull_request_template.md)填写任务引用和版本。
 3. **申请验收。** 回到任务 Issue 评论 `/complete #318`，把 `318` 换成本仓库的交付 PR 号。需补充时在原 PR 修改，等待审核人复核最新提交。验收通过并合并后，本单一次计分。
 
@@ -30,8 +30,10 @@ external-contribution-project/ACT4/review/PR-2618/task-301/
 └── assets/                  # 可选：截图等小型证据
 ```
 
-## 团队如何验收
+## 团队如何发布和验收
 
-[维护者](./.github/act4-maintainers.json)通过[任务表单](https://github.com/PsyGH/XiangshanLab-test/issues/new?template=review.yml)发布任务并确认认领。两位非认领人维护者在交付 PR 上审核最新提交，01、02 各至少一人通过，03 两人均通过。具体格式见[审核示例](./TESTING.md#审核示例)。
+[团队成员](./.github/act4-maintainers.json)通过[Review 任务表单](https://github.com/PsyGH/XiangshanLab-test/issues/new?template=review.yml)发布任务，保留标题前缀 `[TASK] Review: `，明确范围、交付清单、难度、预估工时和质押积分。只有发布人可以确认认领。预估工时按北京时间周一至周五 09:00–17:00 累计，等待确认期间不计时。
 
-任务出现 `act4/ready` 标签后，维护者手动合并交付 PR。需要向上游反馈时，团队另开[上游跟进单](https://github.com/PsyGH/XiangshanLab-test/issues/new?template=followup.yml)，保留个人署名和 BOSC 归属。同学无需在上游发表意见或等待回复。
+由认领人以外的两位维护者审核交付 PR 的最新提交，01、02 各至少一人通过，03 两人均通过。具体格式见[审核示例](./TESTING.md#审核示例)。
+
+任务出现 `act4/ready` 标签后，维护者手动合并交付 PR。需要向上游反馈时，团队另行[记录上游跟进情况](./XiangShanLab-user-guide/ACT4-user-guide/upstream-followup.md)，保留个人署名和 BOSC 归属。同学无需在上游发表意见或等待回复。

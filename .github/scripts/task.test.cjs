@@ -51,7 +51,7 @@ async function pilot() {
   const comment = (login,body,n=1)=>add(n,actor(login),body);
   const submit = async ()=>{comment('student','/assign');comment('PsyGH','/confirm');comment('student','/complete #318');return process();};
   const merge = ()=>Object.assign(pr,{state:'closed',merged:true,merged_at:'2026-12-22T10:00:00Z',merge_commit_sha:'b'.repeat(40)});
-  return {process,deploy,store,notes,comment,submit,pr,files,reviews,merge,readme:()=>readme};
+  return {process,deploy,store,notes,comment,submit,pr,files,reviews,merge,issues:github.rest.issues,readme:()=>readme};
 }
 
 test('重复部署：两个范围，同一上游，任务号与 README 链接独立', async ()=>{
@@ -70,8 +70,9 @@ test('竞争认领、身份检查、退领与一次性到期提醒', async ()=>{
   p.comment('student','/assign');p.comment('other','/assign');p.comment('other','/confirm');
   const pending=await p.process();assert.equal(pending.claimant,'student');assert.equal(pending.status,'pending');
   p.comment('PsyGH','/confirm');p.comment('other','/complete #318');
-  assert.equal((await p.process()).status,'active');
-  assert.equal((await p.process(1,now+6*86400000)).reminder,true);
+  const active=await p.process();assert.equal(active.status,'active');
+  assert.equal(active.due,now+2*86400000);
+  assert.equal((await p.process(1,now+86400000)).reminder,true);
   await p.process(1,now+7*86400000);
   assert.equal(p.notes.get(1).filter(c=>c.body.includes('24 小时内')).length,1);
   p.comment('student','/unclaim');assert.equal((await p.process()).status,'available');
@@ -118,7 +119,35 @@ test('只受理团队发布的 Review 单，独立跟进单不走学生流程；
 test('已认领的范围和分值不能被静默替换，表单还原后可继续',async ()=>{
   const p=await pilot();const i=p.store.get(1);i.user=actor('PsyGH');
   const body=i.body;p.comment('student','/assign');await p.process();
-  i.body=body.replace('### 任务积分\n\n1','### 任务积分\n\n500');assert.equal((await p.process()).status,'invalid');
+  i.body=body.replace('### 质押积分\n\n1','### 质押积分\n\n500');assert.equal((await p.process()).status,'invalid');
   i.body=body;p.comment('PsyGH','/confirm');assert.equal((await p.process()).status,'active');
   assert.ok(parseForm(body.replace(sha,'abc')).errors.length);
+});
+
+
+test('正式单只有作者能确认，机器人点名通知；周五下午的任务跨周末计时',async ()=>{
+  const p=await pilot();const issue=p.store.get(1);issue.user=actor('yoga416');
+  issue.body=issue.body.replace('### 预估工时\n\n16','### 预估工时\n\n3');
+  p.comment('student','/assign');p.comment('PsyGH','/confirm');
+  const pending=await p.process();assert.equal(pending.status,'pending');assert.equal(pending.due,undefined);
+  assert.ok(p.notes.get(1).some(c=>c.body.includes('@yoga416，@student 请求认领')));
+  p.comment('yoga416','/confirm');const s=await p.process(1,Date.parse('2026-12-25T16:00:00+08:00'));
+  assert.equal(s.status,'active');assert.equal(s.due,Date.parse('2026-12-28T11:00:00+08:00'));
+  assert.equal(issue.assignees[0].login,'student');
+  assert.ok(p.notes.get(1).some(c=>c.body.includes('认领已确认')&&c.body.includes('2026-12-28 11:00')));
+});
+
+test('GitHub 拒绝指派或静默忽略申请，都不能启动计时',async ()=>{
+  for(const code of [0,422]) {
+    const p=await pilot();p.issues.addAssignees=()=>{if(code)throw Object.assign(new Error('unavailable'),{status:code});return {data:{assignees:[]}};};
+    p.comment('student','/assign');p.comment('PsyGH','/confirm');
+    const s=await p.process();assert.equal(s.status,'available');assert.equal(s.claimant,undefined);assert.equal(s.due,undefined);
+    assert.ok(p.notes.get(1).some(c=>c.body.includes('尚未开始计时')));
+  }
+});
+
+test('已有人负责的任务不会被覆盖；PR 类任务不进入 Review 流程',async ()=>{
+  const p=await pilot();const i=p.store.get(1);i.assignees=[actor('other')];p.comment('student','/assign');
+  assert.equal((await p.process()).claimant,undefined);assert.equal(i.assignees[0].login,'other');
+  i.title='[TASK] PR: 增补测试';assert.equal(await p.process(),undefined);
 });

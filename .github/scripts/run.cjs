@@ -1,5 +1,5 @@
 'use strict';
-const {makeApi, STATUSES, PREFIX, FOLLOWUP} = require('./task.cjs');
+const {makeApi, STATUSES, isReview, FOLLOWUP} = require('./task.cjs');
 const {ensureDemo} = require('./demo.cjs');
 
 async function setupLabels(github, repo) {
@@ -22,10 +22,14 @@ async function run({github, context, core}) {
       if (item.state !== 'closed') await api.process(item.number);
     }
     if (demos.length === 2) {
-      const numbers = demos.map(d=>d.number);
+      const links = demos.map((d,i) => {
+        const label = i === 0 ? 'FMUL.S' : 'FADD.S';
+        const hours = d.body.match(/^### 预估工时\s+([0-9.]+)/m)?.[1];
+        const length = hours ? ` · ${hours} 工时` : '';
+        return `[${label} · #${d.number}${length}](https://github.com/${repo.owner}/${repo.repo}/issues/${d.number})`;
+      });
       const marker = '<!-- act4-demo-links -->';
-      const url = `https://github.com/${repo.owner}/${repo.repo}/issues`;
-      const block = `${marker}\n**演练入口**：[FMUL.S · #${numbers[0]}](${url}/${numbers[0]}) · [FADD.S · #${numbers[1]}](${url}/${numbers[1]})\n${marker}`;
+      const block = `${marker}\n**演练入口**：${links.join(' · ')}\n${marker}`;
       const {data:file} = await github.rest.repos.getContent({...repo,path:'README.md',ref:payload.repository.default_branch});
       const text = Buffer.from(file.content,'base64').toString('utf8');
       const parts = text.split(marker);
@@ -40,7 +44,7 @@ async function run({github, context, core}) {
   // A single worker reconciles all open tasks in this pilot, so rapid comments
   // across different tasks cannot be lost if Actions replaces a pending run.
   const open = await github.paginate(github.rest.issues.listForRepo,{...repo,state:'open',per_page:100});
-  const ids = new Set(open.filter(i=>!i.pull_request && [PREFIX,FOLLOWUP].some(p=>i.title.startsWith(p))).map(i=>i.number));
+  const ids = new Set(open.filter(i=>!i.pull_request && (isReview(i) || i.title.startsWith(FOLLOWUP))).map(i=>i.number));
   if (payload.issue && !payload.issue.pull_request) ids.add(payload.issue.number);
   const failures = [];
   for (const id of ids) {

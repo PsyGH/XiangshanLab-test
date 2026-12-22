@@ -4,7 +4,10 @@ const {maintainers} = require('../act4-maintainers.json');
 const {validateDelivery, reviewSummary} = require('./delivery.cjs');
 const {isDemo} = require('./demo.cjs');
 const BOT = 'github-actions[bot]';
-const PREFIX = '[ACT4 TASK] [Review] ';
+const timing = require('./task-deadline.cjs');
+const PREFIX = '[TASK] Review: ';
+const LEGACY = '[ACT4 TASK] [Review] ';
+const isReview = issue => issue.title.startsWith(PREFIX) || issue.title.startsWith(LEGACY);
 const FOLLOWUP = '[ACT4 上游 Review] ';
 const STATUSES = {
   available: ['待认领', '238636'], pending: ['待确认', 'f9d0c4'], active: ['进行中', '0969da'],
@@ -17,7 +20,7 @@ const chinaTime = ms => new Date(ms + 8 * 3600000).toISOString().slice(0,16).rep
 const names = ['01 香山 RTL 场景分析','02 ACT4 测试形式化描述','03 上游评审意见'];
 const DAY = 86400000;
 
-function parseForm(body) {
+function parseForm(body, legacy = false) {
   const sections = new Map();
   const errors = [];
   for (const block of (body || '').replace(/\r/g,'').split(/^### /m).slice(1)) {
@@ -40,11 +43,23 @@ function parseForm(body) {
     if (!/^[1-9]\d*$/.test(raw) || Number(raw) > max) errors.push(`「${key}」应为 1 至 ${max} 的整数。`);
     return Number(raw);
   }
-  const days = integer('期限（天）',180);
-  const points = integer('任务积分',10000);
-  const fingerprint = createHash('sha256').update(JSON.stringify([upstream,sha,days,points,
+  if (legacy && section('期限（天）')) {
+    const days = integer('期限（天）',180);
+    const points = integer('任务积分',10000);
+    const fingerprint = createHash('sha256').update(JSON.stringify([upstream,sha,days,points,
+      section('范围类型'),section('任务范围'),section('香山验证条件'),section('对比基线与参考资料')])).digest('hex');
+    return {errors, spec:{upstream:Number(upstream),sha,days,hours:days*8,points,fingerprint}};
+  }
+  const points = integer('质押积分',Number.MAX_SAFE_INTEGER);
+  const level = section('任务难度');
+  if (!['低','中','高'].includes(level)) errors.push('请选择任务难度。');
+  let hours;
+  try { hours = timing.estimatedHours(body); } catch (err) { errors.push(err.message); }
+  const checklist = section('交付清单').replace(/\[[xX]\]/g,'[ ]');
+  if ((checklist.match(/^\s*[-*] \[ \] \S/gm) || []).length < 3) errors.push('请在交付清单列出三份 Review 材料。');
+  const fingerprint = createHash('sha256').update(JSON.stringify([upstream,sha,hours,points,level,checklist,
     section('范围类型'),section('任务范围'),section('香山验证条件'),section('对比基线与参考资料')])).digest('hex');
-  return {errors, spec: {upstream:Number(upstream),sha,days,points,fingerprint}};
+  return {errors, spec:{upstream:Number(upstream),sha,hours,points,fingerprint}};
 }
 
 // Only a comment written by our Actions bot may hold the task record.
@@ -62,10 +77,10 @@ function record(comments, number) {
 function statusBody(s) {
   const encoded = Buffer.from(JSON.stringify(s)).toString('base64');
   const text = [`<!-- act4-review-v1:${encoded} -->`, `### ACT4 Review · ${STATUSES[s.status][0]}`];
-  if (s.spec) text.push(`上游 PR：riscv/riscv-arch-test#${s.spec.upstream} · 本单 ${s.spec.points} 分 · 期限 ${s.spec.days} 天`);
+  if (s.spec) text.push(`上游 PR：riscv/riscv-arch-test#${s.spec.upstream} · 本单 ${s.spec.points} 分 · 预估工时 ${s.spec.hours ?? s.spec.days*8} 小时`);
   if (s.claimant) text.push(`认领人：@${s.claimant}` + (s.due ? ` · 截止：${chinaTime(s.due)}` : ''));
-  if (s.status === 'available') text.push('评论 `/assign` 申请认领。由维护者 `/confirm` 后开始计时。');
-  if (s.status === 'pending') text.push('等待维护者评论 `/confirm`。如需取消，请评论 `/unclaim`。');
+  if (s.status === 'available') text.push('任务模板检测通过。评论 `/assign` 申请认领，发布人确认并设置 Assignee 后开始计时。');
+  if (s.status === 'pending') text.push('等待发布人评论 `/confirm`。如需取消，请评论 `/unclaim`。');
   if (s.due && !s.award) {
     text.push(`交付目录：\`external-contribution-project/ACT4/review/PR-${s.spec.upstream}/task-${s.number}/\``);
     if (!s.pr) text.push(`提交三份文档后，在交付 PR 正文独立写一行 \`Refs #${s.number}\`，附上游完整 SHA。回到这里评论 \`/complete #交付PR号\`。`);
@@ -117,7 +132,7 @@ function makeApi(github, context) {
         if (isTeam(issue.user.login)) await this.label(issue,'followup');
         return;
       }
-      if (!issue.title.startsWith(PREFIX)) return;
+      if (!isReview(issue)) return;
       const comments = await list(issues.listComments,params);
       const {comment,state:s} = record(comments,number);
       const post = body => issues.createComment({...params,body});
@@ -129,11 +144,14 @@ function makeApi(github, context) {
         return;
       }
       if (!s.award) {
-        const {errors,spec} = parseForm(issue.body);
+        const publisher = isDemo(issue) ? repo.owner : issue.user.login;
+        const {errors,spec} = parseForm(issue.body,issue.title.startsWith(LEGACY));
+        if (issue.title.trim() === PREFIX.trim()) errors.push('请在标题中写明本次评审的范围。');
         if (s.claimant && s.spec.fingerprint !== spec.fingerprint) {
           errors.push('认领后任务内容发生变化，验收已暂停。请维护者恢复原表单；如需改范围，请退领后再修改。');
         }
         if (issue.state === 'closed' && !s.claimant) return;
+        if (s.claimant && s.spec.days && !s.spec.hours) s.spec.hours = s.spec.days * 8;
         if (!s.claimant && !errors.length) s.spec = spec;
         // Commands are consumed in order, even when a burst of events is coalesced.
         for (const c of comments) {
@@ -150,9 +168,10 @@ function makeApi(github, context) {
           if (op === 'unclaim') {
             if (!s.claimant || (!mine && !team) || s.pr) await reply('仅认领人或维护者可在交付前退领。');
             else {
-              delete s.claimant; delete s.due; delete s.reminder;
+              delete s.claimant; delete s.due; delete s.reminder; delete s.claimedAt;
               if (issue.assignees?.some(a=>same(a.login, s.assigned))) {
                 await issues.removeAssignees({...params,assignees:[s.assigned]});
+                issue.assignees = issue.assignees.filter(a=>!same(a.login,s.assigned));
               }
               delete s.assigned;
             }
@@ -160,18 +179,39 @@ function makeApi(github, context) {
           }
           if (errors.length) { await reply('请先由团队修正任务表单。'); continue; }
           if (op === 'assign') {
-            if (s.claimant) await reply('本单已有认领申请，请选择其他待认领任务。');
-            else s.claimant = actor;
+            if (issue.assignees?.length || s.due) { await reply('该任务已经分配，请选择其他待认领任务。'); continue; }
+            if (s.claimant) { await reply(`@${s.claimant} 的认领申请正在等待发布人确认。`); continue; }
+            s.claimant = actor;
+            await post(`<!-- task-assignment:pending claimant=${actor} -->\n@${publisher}，@${actor} 请求认领该任务。请回复 \`/confirm\` 确认。`);
           } else if (op === 'confirm') {
-            if (!team || !s.claimant || s.due) { await reply('请由维护者确认一条待确认的认领申请。'); continue; }
-            s.due = now + s.spec.days * DAY;
-            try {
-              const {data} = await issues.addAssignees({...params,assignees:[s.claimant]});
-              if (data.assignees?.some(a=>same(a.login,s.claimant))) s.assigned = s.claimant;
-            } catch (err) {
-              // External contributors may not be assignable; the bot record remains authoritative.
-              if (![403,422].includes(err.status)) throw err;
+            if (!same(actor,publisher)) { await reply(`只有本单发布人 @${publisher} 可以确认认领。`); continue; }
+            if (!s.claimant || s.due) { await reply('当前没有等待确认的认领申请。'); continue; }
+            const candidate = s.claimant;
+            const conflict = issue.assignees?.some(a=>!same(a.login,candidate));
+            let assigned = false;
+            if (!conflict) {
+              try {
+                if (!issue.assignees?.some(a=>same(a.login,candidate))) {
+                  await issues.addAssignees({...params,assignees:[candidate]});
+                }
+                const {data:fresh} = await issues.get(params);
+                issue.assignees = fresh.assignees;
+                assigned = fresh.assignees.length === 1 && same(fresh.assignees[0].login,candidate);
+              } catch (err) {
+                if (![403,422].includes(err.status)) throw err;
+              }
             }
+            if (!assigned) {
+              delete s.claimant;
+              const reason = conflict ? '任务已有其他执行人，请发布人核对。' : '请确认该同学具有仓库协作权限后重新评论 `/assign`。';
+              await post(`<!-- task-assignment:failed claimant=${candidate} -->\n未能将 @${candidate} 设为 Assignee，尚未开始计时。${reason}`);
+              continue;
+            }
+            const confirmed = timing.makeRecord(candidate,s.spec.hours,new Date(now));
+            s.assigned = candidate;
+            s.claimedAt = confirmed.claimedAt;
+            s.due = Date.parse(confirmed.deadline);
+            await post(`<!-- task-assignment:resolved claimant=${candidate} -->\n${timing.recordMarker(confirmed)}\n认领已确认：@${candidate} 现为该任务的执行人。\n\n认领时间：${timing.format(confirmed.claimedAt)} · 预估工时：${confirmed.estimatedHours} 小时。\n\n截止时间：**${chinaTime(s.due)}**。仅计算工作日 09:00–17:00。`);
           } else if (op === 'complete') {
             if (!mine || !s.due) { await reply('只有已确认的认领人可以申请验收。'); continue; }
             if (s.pr) { await reply(`本单已关联 #${s.pr}，请在原 PR 补充或使用 \`/sync\`。`); continue; }
@@ -189,6 +229,7 @@ function makeApi(github, context) {
           }
         }
         s.notice = errors.join('\n\n');
+        if (!s.claimant && issue.assignees?.length) s.notice = '已有手动设置的 Assignee。请发布人核对并清除后再开放认领。';
         if (s.notice) s.status = 'invalid';
         else if (s.pr) {
           const {pr,errors:problems,summary} = await this.inspect(s,s.pr);
@@ -234,4 +275,4 @@ function makeApi(github, context) {
   };
 }
 
-module.exports = {makeApi,STATUSES,parseForm,PREFIX,FOLLOWUP,record};
+module.exports = {makeApi,STATUSES,parseForm,isReview,FOLLOWUP,record};

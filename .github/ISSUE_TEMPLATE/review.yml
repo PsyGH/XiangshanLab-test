@@ -1,13 +1,13 @@
 name: 发布 ACT4 Review 任务（团队）
 description: 每张任务单可覆盖整个上游 PR，也可只评审一条指令、一组用例或一个场景。
-title: "[ACT4 TASK] [Review] "
+title: "[TASK] Review: "
 body:
   - type: markdown
     attributes:
       value: |
         保留标题前缀，后面写明具体范围，例如「FCLASS.S 正零与负零用例」。同一 PR 可拆成多张独立认领和验收的任务单。
 
-        同学请到[已有任务](https://github.com/PsyGH/XiangshanLab-test/issues)下评论 `/assign`。每项任务通过一个交付 PR 提交**香山 RTL 场景分析、ACT4 测试形式化描述、上游评审意见**三份材料。
+        同学在[待认领任务](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Favailable)下评论 `/assign` 后，机器人会提醒发布人。请发布人本人评论 `/confirm`。机器人确认指派成功后开始计时。
   - type: input
     id: upstream_pr
     attributes:
@@ -48,20 +48,41 @@ body:
       description: 写清香山版本、DUT 配置及运行入口，或提供认领人可用的波形、日志和获取方式。
     validations:
       required: true
-  - type: input
-    id: days
+  - type: textarea
+    id: deliverables
     attributes:
-      label: 期限（天）
-      description: 填写 1 到 180 的整数。确认认领后开始计时。
-      placeholder: "7"
+      label: 交付清单
+      description: 保留三项交付内容，可逐项补充本任务的验收要求。三份材料围绕同一批测试，在一个 PR 中提交。
+      value: |
+        - [ ] 01 香山 RTL 场景分析报告
+        - [ ] 02 ACT4 测试形式化描述
+        - [ ] 03 上游评审意见
+    validations:
+      required: true
+  - type: dropdown
+    id: difficulty
+    attributes:
+      label: 任务难度
+      options:
+        - 低
+        - 中
+        - 高
     validations:
       required: true
   - type: input
-    id: points
+    id: estimated_hours
     attributes:
-      label: 任务积分
-      description: 填写 1 到 10000 的整数。本单验收合并后一次结算。
-      placeholder: "100"
+      label: 预估工时
+      description: 填写大于 0、不超过 2920 的小时数，可用小数。按北京时间周一至周五 09:00–17:00 计算截止时间。
+      placeholder: "8"
+    validations:
+      required: true
+  - type: input
+    id: stake_points
+    attributes:
+      label: 质押积分
+      description: 填写正整数。本仓库仅模拟计分。
+      placeholder: "10"
     validations:
       required: true
   - type: textarea

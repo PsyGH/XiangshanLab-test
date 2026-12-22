@@ -20,7 +20,7 @@ function taskBody({op, fd, fs2, other}) {
   const instruction = `${op.toUpperCase()}.S`;
   return `> **演练任务** · 仅在本测试仓库提交材料、模拟验收和计分。上游 PR 已合并，请勿向上游发评论或提交 Review。
 >
-> 在本单下评论 \`/assign\` 申请认领。团队确认后，提交一个包含三份材料的 PR，再回到这里评论 \`/complete #交付PR号\`。
+> 在本单下评论 \`/assign\` 申请认领。由仓库所有者 PsyGH 评论 \`/confirm\` 确认。成为 Assignee 后，提交一个包含三份材料的 PR，再回到这里评论 \`/complete #交付PR号\`。
 
 ### 上游 PR
 
@@ -49,11 +49,21 @@ ${SHA}
 
 本次演练允许没有 DUT 环境的同学提交静态分析：在 01 中列出计划观察的事件、信号和判据，在 03 中将 DUT 结果标为“未实测”并说明原因。不得把预期或推导写成实测结论。
 
-### 期限（天）
+### 交付清单
 
-7
+- [ ] 01 香山 RTL 场景分析报告
+- [ ] 02 ACT4 测试形式化描述
+- [ ] 03 上游评审意见
 
-### 任务积分
+### 任务难度
+
+中
+
+### 预估工时
+
+16
+
+### 质押积分
 
 1
 
@@ -73,13 +83,20 @@ async function ensureDemo({github, context}) {
   const result = [];
   for (const demo of DEMOS) {
     const found = existing.find(issue => isDemo(issue) && issue.body.includes(marker(demo.op)));
+    const title = `[TASK] Review: 演练 · ${demo.op.toUpperCase()}.S 的两条 NaN-boxing 用例`;
     if (found) {
-      result.push(found);
+      // Upgrade only the untouched first-release demos. Never rewrite an active task.
+      if (found.state === 'open' && found.title.startsWith('[ACT4 TASK] [Review] 演练') &&
+          found.body.includes('### 期限（天）') && found.assignees?.length === 0 &&
+          found.labels?.some(l=>l.name==='act4/available') && found.comments === 1) {
+        const {data} = await github.rest.issues.update({owner,repo,issue_number:found.number,title,body:taskBody(demo)});
+        result.push(data);
+      } else result.push(found);
       continue;
     }
     const {data} = await github.rest.issues.create({
       owner, repo,
-      title: `[ACT4 TASK] [Review] 演练 · ${demo.op.toUpperCase()}.S 的两条 NaN-boxing 用例`,
+      title,
       body: taskBody(demo),
     });
     result.push(data);
