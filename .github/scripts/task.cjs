@@ -1,7 +1,7 @@
 'use strict';
 const {createHash} = require('node:crypto');
 const {maintainers} = require('../act4-maintainers.json');
-const {validateDelivery, reviewSummary, reviewDir} = require('./delivery.cjs');
+const {DOCUMENTS, validateDelivery, reviewSummary, reviewDir} = require('./delivery.cjs');
 const {isDemo} = require('./demo.cjs');
 const BOT = 'github-actions[bot]';
 const timing = require('./task-deadline.cjs');
@@ -102,7 +102,8 @@ function statusBody(s) {
   if (s.spec) text.push(`上游 PR：riscv/riscv-arch-test#${s.spec.upstream} · 本单 ${s.spec.points} 分 · 预估工时 ${s.spec.hours ?? s.spec.days*8} 小时`);
   if (s.spec && s.status !== 'invalid') {
     const part = s.spec.subtask == null ? '未拆分' : `子任务 ${s.spec.subtask}`;
-    text.push(`**本单提交目录（${part}）**：\`${reviewDir(s.spec)}\`\n\n将三份文档放在此目录，向本仓库提交一个 PR。Issue 评论用于认领与沟通。`);
+    text.push(`**本单提交目录（${part}）**：\`${reviewDir(s.spec)}\`\n\n请按下列文件名保存三份材料，在同一个 PR 中提交。`);
+    if (!s.pr || !s.summary) text.push(names.map((n,i)=>`- ${n}：\`${DOCUMENTS[i]}\``).join('\n'));
   }
   if (s.claimant) text.push(`认领人：@${s.claimant}` + (s.due ? ` · 截止：${chinaTime(s.due)}` : ''));
   if (s.status === 'available') text.push('任务模板检测通过。评论 `/assign` 申请认领，发布人确认并设置 Assignee 后开始计时。');
@@ -112,7 +113,7 @@ function statusBody(s) {
   }
   if (s.pr && s.summary) {
     text.push(`交付 PR：#${s.pr} · 版本 \`${s.head.slice(0,10)}\` · 当前批准：${s.summary.approved.length} / 2`);
-    text.push(['| 交付项 | 核对结果 |','| --- | --- |',...names.map((n,i)=>`| ${n} | ${s.summary.items[i]} |`)].join('\n'));
+    text.push(['| 交付项 | 文件名 | 核对结果 |','| --- | --- | --- |',...names.map((n,i)=>`| ${n} | \`${DOCUMENTS[i]}\` | ${s.summary.items[i]} |`)].join('\n'));
     if (s.status === 'ready') text.push('三项通过，已获两人批准。请维护者合并上述版本。');
     else if (!s.award) text.push(`修改意见见交付 PR。新提交需重新审核。可评论 \`/sync\` 刷新状态。`);
   }

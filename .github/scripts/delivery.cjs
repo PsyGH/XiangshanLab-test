@@ -38,6 +38,16 @@ function validateDelivery({task, pr, files, defaultBranch, repo}) {
   if (files.some(file => !['added', 'modified'].includes(file.status) || file.previous_filename)) {
     errors.push('交付 PR 只能新增或修改文件，不能删除、移动或重命名文件。');
   }
+  // Only collapse the missing-file errors if changing the directory alone would pass.
+  const actual = files[0]?.filename.match(/^ACT4-Contribution\/Review\/[1-9]\d*\/(?:\d+\/)?/)?.[0];
+  if (!errors.length && actual && actual !== root && !documentErrors(files, actual).length) {
+    return [`三份文档的文件名都正确，无需改名。请将本次提交的文件从 \`${actual}\` 移到 \`${root}\`，更新 PR 后回到 Issue #${task.number} 重新评论 \`/complete #${pr.number ?? '交付PR号'}\`。`];
+  }
+  return errors.concat(documentErrors(files, root));
+}
+
+function documentErrors(files, root) {
+  const errors = [];
   const required = DOCUMENTS.map(name => root + name);
   if (files.some(({filename}) => !required.includes(filename) &&
     !(filename.startsWith(root + 'assets/') && filename.split('/').every(p => p && p !== '.' && p !== '..')))) {
@@ -106,4 +116,4 @@ function reviewSummary({reviews, head, claimant, maintainers}) {
   return {items, approved, ready: !blocked && approved.length >= 2 && items.every(s => s === '通过')};
 }
 
-module.exports = {validateDelivery, reviewSummary, reviewDir};
+module.exports = {DOCUMENTS, validateDelivery, reviewSummary, reviewDir};

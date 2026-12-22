@@ -29,6 +29,22 @@ test('同一任务下三份材料和可选二进制证据，支持更新或已�
   assert.deepEqual(validateDelivery(input), []);
 });
 
+test('三份文档放错同一子任务目录时，只提示移动目录和重新申请验收', () => {
+  const input = delivery();
+  input.task = {...task, subtask: 1};
+  input.pr.number = 318;
+  const errors = validateDelivery(input);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /文件名.*无需改名/);
+  assert.ok(errors[0].includes(dir));
+  assert.ok(errors[0].includes('ACT4-Contribution/Review/55/1/'));
+  assert.match(errors[0], /Issue #301.*\/complete #318/);
+
+  input.files.pop();
+  input.pr.changed_files--;
+  assert.ok(validateDelivery(input).some(error => error.includes('缺少交付文档')));
+});
+
 test('不接受他人提交、跨库、非默认分支、草稿或未合并即关闭的 PR', () => {
   for (const patch of [
     {user: {login: 'other'}}, {base: {repo: {full_name: 'other/test'}, ref: 'master'}},
