@@ -5,8 +5,8 @@ const UPSTREAM = 'https://github.com/riscv/riscv-arch-test';
 const SHA = '5e3c745b8fb490babcc964a83e594a90d0d41e29';
 const BASE = '8a5fb0f3cdacde19c4d0f3ece6205d999719fe50';
 const DEMOS = [
-  {op: 'fmul', fd: 'f23', fs2: 'f20', other: 'FADD.S'},
-  {op: 'fadd', fd: 'f19', fs2: 'f17', other: 'FMUL.S'},
+  {op: 'fmul', subtask: 0, fd: 'f23', fs2: 'f20', other: 'FADD.S'},
+  {op: 'fadd', subtask: 1, fd: 'f19', fs2: 'f17', other: 'FMUL.S'},
 ];
 const marker = op => `<!-- act4-review-demo:2618:${op}.s -->`;
 
@@ -15,7 +15,7 @@ function isDemo(issue) {
     DEMOS.some(({op}) => (issue.body || '').includes(marker(op)));
 }
 
-function taskBody({op, fd, fs2, other}) {
+function taskBody({op, fd, fs2, other, subtask}) {
   const path = `tests/rv64i/D/D-${op}.s-00.S`;
   const instruction = `${op.toUpperCase()}.S`;
   return `> **演练任务** · 仅在本测试仓库提交材料、模拟验收和计分。上游 PR 已合并，请勿向上游发评论或提交 Review。
@@ -49,6 +49,10 @@ ${SHA}
 
 指定部分
 
+### 子任务编号
+
+${subtask}
+
 ### 香山验证条件
 
 参考香山昆明湖 V2（\`xiangshan-kmhv2\`）。若能实测，记录 RTL 版本、配置和用例定位方法，提供从操作数读入到结果写回及 \`fflags\` 检查的波形片段或逐周期记录。
@@ -56,6 +60,10 @@ ${SHA}
 本次演练允许没有 DUT 环境的同学提交静态分析：在 01 中列出计划观察的事件、信号和判据，在 03 中将 DUT 结果标为“未实测”并说明原因。不得把预期或推导写成实测结论。
 
 ### 交付清单
+
+**本单提交目录：\`ACT4-Contribution/Review/2618/${subtask}/\`**。请将以下三份材料放在这里，向本测试仓库的 \`master\` 提交一个 PR。
+
+正式贡献均以 PR 提交到 [XiangShanLab 的 ACT4-Contribution](https://github.com/OpenXiangShan/XiangShanLab/tree/master/ACT4-Contribution)，一级目录为 \`Issue/\`、\`PR/\`、\`Review/\`。PR 和 Review 类按上游 PR 号建二级目录；仅拆分时才增加从 \`0\` 开始的子任务目录。
 
 - [ ] [01 香山 RTL 场景分析报告](https://github.com/PsyGH/XiangshanLab-test/blob/master/XiangShanLab-user-guide/ACT4-user-guide/templates/review/01-香山RTL场景分析报告模板.md)
 - [ ] [02 ACT4 测试形式化描述](https://github.com/PsyGH/XiangshanLab-test/blob/master/XiangShanLab-user-guide/ACT4-user-guide/templates/review/02-ACT4测试形式化描述模板.md)
@@ -93,7 +101,7 @@ async function ensureDemo({github, context}) {
     if (found) {
       // Upgrade only unclaimed demos with just the initial bot comment. Never rewrite an active task.
       if (found.state === 'open' && (found.title.startsWith('[ACT4 TASK] [Review] 演练') || found.title === title) &&
-          !found.body.includes('### 任务背景与目标') && found.assignees?.length === 0 &&
+          !found.body.includes('### 子任务编号') && found.assignees?.length === 0 &&
           found.labels?.some(l=>l.name==='act4/available') && found.comments === 1) {
         const {data} = await github.rest.issues.update({owner,repo,issue_number:found.number,title,body:taskBody(demo)});
         result.push(data);

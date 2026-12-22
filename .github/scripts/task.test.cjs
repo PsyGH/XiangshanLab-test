@@ -20,7 +20,7 @@ async function pilot() {
   const context = {eventName:'push', repo:{owner:'PsyGH',repo:'XiangshanLab-test'},payload:{repository:{default_branch:'master'}}};
   const pr = {number:318,user:actor('student'),base:{ref:'master',repo:{full_name:'PsyGH/XiangshanLab-test'}},
     head:{sha:head},changed_files:3,state:'open',draft:false,body:`Refs #1\n${sha}`,merged:false};
-  const files = ['01-rtl-analysis.md','02-test-description.md','03-review.md'].map(f=>({filename:`external-contribution-project/ACT4/review/PR-2618/task-1/${f}`,additions:2,status:'added'}));
+  const files = ['01-rtl-analysis.md','02-test-description.md','03-review.md'].map(f=>({filename:`ACT4-Contribution/Review/2618/0/${f}`,additions:2,status:'added'}));
   const reviews = [];
   const wrap = data=>({data:structuredClone(data)});
   const get = a=>store.get(a.issue_number);
@@ -150,4 +150,20 @@ test('已有人负责的任务不会被覆盖；PR 类任务不进入 Review 流
   const p=await pilot();const i=p.store.get(1);i.assignees=[actor('other')];p.comment('student','/assign');
   assert.equal((await p.process()).claimant,undefined);assert.equal(i.assignees[0].login,'other');
   i.title='[TASK] PR: 增补测试';assert.equal(await p.process(),undefined);
+});
+
+test('发布时显示具体目录，0 号和 1 号独立，未拆分的任务不增加层级',async ()=>{
+  const p=await pilot();
+  assert.ok(p.notes.get(1)[0].body.includes('`ACT4-Contribution/Review/2618/0/`'));
+  assert.ok(p.notes.get(2)[0].body.includes('`ACT4-Contribution/Review/2618/1/`'));
+  const i=p.store.get(1);
+  const change = n=>i.body.replace('### 子任务编号\n\n0',`### 子任务编号\n\n${n}`);
+  for(const value of ['01','-1','../0','1.5','task-0']) assert.ok(parseForm(change(value)).errors.length);
+  assert.ok(parseForm(i.body.replace('指定部分','整个 PR')).errors.length);
+  i.body=change('_No response_').replace('指定部分','整个 PR');
+  assert.equal((await p.process()).status,'available');
+  assert.ok(p.notes.get(1)[0].body.includes('`ACT4-Contribution/Review/2618/`'));
+  assert.equal((await p.submit()).status,'active');
+  p.files.forEach(file=>file.filename=file.filename.replace('/2618/0/','/2618/'));
+  p.comment('student','/complete #318');assert.equal((await p.process()).status,'review');
 });

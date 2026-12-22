@@ -4,10 +4,10 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {validateDelivery, reviewSummary} = require('./delivery.cjs');
 
-const task = {number: 301, claimant: 'Student', upstream: 55, sha: 'a'.repeat(40)};
+const task = {number: 301, claimant: 'Student', upstream: 55, subtask: 0, sha: 'a'.repeat(40)};
 const repo = 'PsyGH/XiangshanLab-test';
 const head = 'b'.repeat(40);
-const dir = 'external-contribution-project/ACT4/review/PR-55/task-301/';
+const dir = 'ACT4-Contribution/Review/55/0/';
 function delivery() {
   const files = ['01-rtl-analysis.md', '02-test-description.md', '03-review.md'].map(name => ({
     filename: dir + name, additions: 1, status: 'added', patch: '@@ -0,0 +1 @@\n+场景分析',
@@ -54,8 +54,8 @@ test('任务引用必须唯一、独占一行，不能使用另一个任务或�
 
 test('不接受同一上游 PR 的其他任务、跨目录文件、改名、删除或空白材料', () => {
   for (const patch of [
-    {filename: dir.replace('task-301', 'task-302') + '01-rtl-analysis.md'},
-    {filename: dir.replace('PR-55', 'PR-56') + '01-rtl-analysis.md'},
+    {filename: dir.replace('/0/', '/1/') + '01-rtl-analysis.md'},
+    {filename: dir.replace('/55/', '/56/') + '01-rtl-analysis.md'},
     {status: 'removed'}, {status: 'renamed'}, {previous_filename: 'elsewhere.md'},
     {additions: 0}, {patch: '@@ -1 +1 @@\n-有内容\n+  \t\n'},
   ]) {

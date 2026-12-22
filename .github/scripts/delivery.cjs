@@ -3,6 +3,11 @@
 const DOCUMENTS = ['01-rtl-analysis.md', '02-test-description.md', '03-review.md'];
 const login = name => String(name || '').toLowerCase();
 
+// Only the upstream PR and optional zero-based subtask identify the directory.
+function reviewDir({upstream, subtask}) {
+  return `ACT4-Contribution/Review/${upstream}/` + (subtask == null ? '' : `${subtask}/`);
+}
+
 // Inspect GitHub's PR metadata only. Never check out or run the contributor's code.
 function validateDelivery({task, pr, files, defaultBranch, repo}) {
   const errors = [];
@@ -26,7 +31,7 @@ function validateDelivery({task, pr, files, defaultBranch, repo}) {
     errors.push(`PR 正文需包含任务指定的上游完整 SHA：${task.sha}。`);
   }
 
-  const root = `external-contribution-project/ACT4/review/PR-${task.upstream}/task-${task.number}/`;
+  const root = reviewDir(task);
   if (files.length !== pr.changed_files) {
     errors.push('未获取到完整的 PR 变更清单，暂时无法验收。');
   }
@@ -101,4 +106,4 @@ function reviewSummary({reviews, head, claimant, maintainers}) {
   return {items, approved, ready: !blocked && approved.length >= 2 && items.every(s => s === '通过')};
 }
 
-module.exports = {validateDelivery, reviewSummary};
+module.exports = {validateDelivery, reviewSummary, reviewDir};

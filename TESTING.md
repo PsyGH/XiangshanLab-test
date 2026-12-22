@@ -4,6 +4,13 @@
 
 首次部署时，`ACT4 Review` 工作流会从已合并的 [riscv/riscv-arch-test#2618](https://github.com/riscv/riscv-arch-test/pull/2618) 固定快照创建 `D-fmul.s` 和 `D-fadd.s` 两张演练单。若初始化中断，在 **Actions → ACT4 Review → Run workflow** 选择 `master`、`action = demo` 重试。重复执行不会再建相同的演练单。
 
+演练只向 `PsyGH/XiangshanLab-test` 的 `master` 分支提交。两张任务单各交一个 PR，按发布人分配的[拆分序号](./ACT4-Contribution/README.md)选择目录：
+
+| 演练任务 | 交付目录 | PR 正文引用 |
+| --- | --- | --- |
+| #1 · FMUL.S | `ACT4-Contribution/Review/2618/0/` | `Refs #1` |
+| #2 · FADD.S | `ACT4-Contribution/Review/2618/1/` | `Refs #2` |
+
 ## 走一遍认领与交付
 
 1. 任选一张演练单，评论 `/assign`。机器人会提醒发布人，只有发布人可评论 `/confirm` 确认认领。机器人创建的两张演练单由仓库所有者 `PsyGH` 代为确认。

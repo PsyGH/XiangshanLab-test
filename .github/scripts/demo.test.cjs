@@ -88,7 +88,7 @@ test('旧版演练单原位更新，已有认领申请的单据保持原样', as
   await ensureDemo(client);
   for(const issue of records) {
     issue.title='[ACT4 TASK] [Review] 演练';issue.assignees=[];issue.labels=[{name:'act4/available'}];
-    issue.comments=issue.number;issue.body=issue.body.replace('### 任务背景与目标','### 任务范围').replace('### 预估工时','### 期限（天）');
+    issue.comments=issue.number;issue.body=issue.body.replace(/### 子任务编号\n\n\d+\n\n/,'').replace('### 预估工时','### 期限（天）');
   }
   client.github.rest.issues.update=({issue_number,body,title})=>{
     assert.equal(issue_number,1);

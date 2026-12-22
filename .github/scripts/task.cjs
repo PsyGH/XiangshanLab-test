@@ -1,7 +1,7 @@
 'use strict';
 const {createHash} = require('node:crypto');
 const {maintainers} = require('../act4-maintainers.json');
-const {validateDelivery, reviewSummary} = require('./delivery.cjs');
+const {validateDelivery, reviewSummary, reviewDir} = require('./delivery.cjs');
 const {isDemo} = require('./demo.cjs');
 const BOT = 'github-actions[bot]';
 const timing = require('./task-deadline.cjs');
@@ -36,6 +36,13 @@ function parseForm(body, legacy = false) {
   const sha = section('评审版本').toLowerCase();
   if (!/^[a-f0-9]{40}$/.test(sha)) errors.push('评审版本应为 40 位提交 SHA。');
   if (!['指定部分','整个 PR'].includes(section('范围类型'))) errors.push('请选择范围类型。');
+  const raw = section('子任务编号');
+  const subtask = !raw || raw === '_No response_' ? null : Number(raw);
+  if (subtask !== null && (!/^(0|[1-9]\d*)$/.test(raw) || !Number.isSafeInteger(subtask))) {
+    errors.push('子任务编号从 0 开始，填写非负整数；未拆分请留空。');
+  } else if (subtask !== null && section('范围类型') === '整个 PR') {
+    errors.push('整个 PR 无需子任务编号。若已拆分，请选择「指定部分」。');
+  }
   const original = sections.has('任务范围') && !sections.has('任务背景与目标');
   if (!original && !['riscv-specification','microarchitecture-analysis','scenarios-analysis'].includes(section('所属目录'))) {
     errors.push('请选择所属目录。');
@@ -64,9 +71,10 @@ function parseForm(body, legacy = false) {
   if ((checklist.match(/^\s*[-*] \[ \] \S/gm) || []).length < 3) errors.push('请在交付清单列出三份 Review 材料。');
   const scope = original ? [section('任务范围'),section('香山验证条件'),section('对比基线与参考资料')]
     : [section('任务背景与目标'),section('香山验证条件'),section('补充信息'),section('所属目录')];
+  if (subtask !== null) scope.push(subtask);
   const fingerprint = createHash('sha256').update(JSON.stringify([upstream,sha,hours,points,level,checklist,
     section('范围类型'),...scope])).digest('hex');
-  return {errors, spec:{upstream:Number(upstream),sha,hours,points,fingerprint}};
+  return {errors, spec:{upstream:Number(upstream),sha,hours,points,subtask,fingerprint}};
 }
 
 // Only a comment written by our Actions bot may hold the task record.
@@ -85,11 +93,14 @@ function statusBody(s) {
   const encoded = Buffer.from(JSON.stringify(s)).toString('base64');
   const text = [`<!-- act4-review-v1:${encoded} -->`, `### ACT4 Review · ${STATUSES[s.status][0]}`];
   if (s.spec) text.push(`上游 PR：riscv/riscv-arch-test#${s.spec.upstream} · 本单 ${s.spec.points} 分 · 预估工时 ${s.spec.hours ?? s.spec.days*8} 小时`);
+  if (s.spec && s.status !== 'invalid') {
+    const part = s.spec.subtask == null ? '未拆分' : `子任务 ${s.spec.subtask}`;
+    text.push(`**本单提交目录（${part}）**：\`${reviewDir(s.spec)}\`\n\n将三份文档放在此目录，向本仓库提交一个 PR。Issue 评论用于认领与沟通。`);
+  }
   if (s.claimant) text.push(`认领人：@${s.claimant}` + (s.due ? ` · 截止：${chinaTime(s.due)}` : ''));
   if (s.status === 'available') text.push('任务模板检测通过。评论 `/assign` 申请认领，发布人确认并设置 Assignee 后开始计时。');
   if (s.status === 'pending') text.push('等待发布人评论 `/confirm`。如需取消，请评论 `/unclaim`。');
   if (s.due && !s.award) {
-    text.push(`交付目录：\`external-contribution-project/ACT4/review/PR-${s.spec.upstream}/task-${s.number}/\``);
     if (!s.pr) text.push(`提交三份文档后，在交付 PR 正文独立写一行 \`Refs #${s.number}\`，附上游完整 SHA。回到这里评论 \`/complete #交付PR号\`。`);
   }
   if (s.pr && s.summary) {
