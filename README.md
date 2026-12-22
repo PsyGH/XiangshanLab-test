@@ -5,7 +5,7 @@
 团队从 ACT4 上游 PR 中选取评审范围，发布为本仓库的任务 Issue。**认领一张 Issue，只需完成这张单指定的范围。** 同一个上游 PR 可以拆成多张任务，分别认领、验收和计分。这里仅演练 Review 类任务，积分只在本仓库记录。
 
 <!-- act4-demo-links -->
-**演练入口**：[FMUL.S · #1](https://github.com/PsyGH/XiangshanLab-test/issues/1) · [FADD.S · #2](https://github.com/PsyGH/XiangshanLab-test/issues/2)
+**演练入口**：[FMUL.S · #1 · 16 工时](https://github.com/PsyGH/XiangshanLab-test/issues/1) · [FADD.S · #2 · 16 工时](https://github.com/PsyGH/XiangshanLab-test/issues/2)
 <!-- act4-demo-links -->
 
 ## 同学如何参与
