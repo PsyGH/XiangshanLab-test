@@ -1,1 +1,5 @@
 blank_issues_enabled: false
+contact_links:
+  - name: 同学认领 ACT4 Review 任务
+    url: https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20in%3Atitle%20%22%5BACT4%20TASK%5D%20%5BReview%5D%22
+    about: 从列表中选择待认领的任务，在任务 Issue 下评论 /assign。

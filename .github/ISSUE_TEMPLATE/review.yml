@@ -1,0 +1,71 @@
+name: 发布 ACT4 Review 任务（团队）
+description: 每张任务单可覆盖整个上游 PR，也可只评审一条指令、一组用例或一个场景。
+title: "[ACT4 TASK] [Review] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        保留标题前缀，后面写明具体范围，例如「FCLASS.S 正零与负零用例」。同一 PR 可拆成多张独立认领和验收的任务单。
+
+        同学请到[已有任务](https://github.com/PsyGH/XiangshanLab-test/issues)下评论 `/assign`。每项任务通过一个交付 PR 提交**香山 RTL 场景分析、ACT4 测试形式化描述、上游评审意见**三份材料。
+  - type: input
+    id: upstream_pr
+    attributes:
+      label: 上游 PR
+      placeholder: https://github.com/riscv/riscv-arch-test/pull/123
+    validations:
+      required: true
+  - type: input
+    id: review_sha
+    attributes:
+      label: 评审版本
+      description: 填写本次评审所依据的上游 PR 提交 SHA（完整 40 位）。
+    validations:
+      required: true
+  - type: dropdown
+    id: scope_type
+    attributes:
+      label: 范围类型
+      options:
+        - 指定部分
+        - 整个 PR
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 任务范围
+      description: 列出本单要检查的测试、代码入口和验收要求，说明哪些内容由其他任务覆盖。
+      placeholder: |
+        评审 FCLASS.S 正零、负零用例及对应的生成与检查逻辑。
+        验收时需能从波形定位两条用例的写回结果。无穷和 NaN 用例另行发布。
+    validations:
+      required: true
+  - type: textarea
+    id: dut
+    attributes:
+      label: 香山验证条件
+      description: 写清香山版本、DUT 配置及运行入口，或提供认领人可用的波形、日志和获取方式。
+    validations:
+      required: true
+  - type: input
+    id: days
+    attributes:
+      label: 期限（天）
+      description: 填写 1 到 180 的整数。确认认领后开始计时。
+      placeholder: "7"
+    validations:
+      required: true
+  - type: input
+    id: points
+    attributes:
+      label: 任务积分
+      description: 填写 1 到 10000 的整数。本单验收合并后一次结算。
+      placeholder: "100"
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: 对比基线与参考资料
+      description: 如需回归对比，请给出基线 SHA。可附上测试计划、覆盖点、规范章节或其他任务链接。

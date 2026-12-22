@@ -1,0 +1,124 @@
+'use strict';
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {run} = require('./run.cjs');
+const {makeApi,record,parseForm} = require('./task.cjs');
+const bot = {login:'github-actions[bot]',type:'Bot'};
+const actor = login => ({login,type:'User'});
+const now = Date.parse('2026-12-22T08:00:00Z');
+const sha = '5e3c745b8fb490babcc964a83e594a90d0d41e29';
+const head = 'a'.repeat(40);
+const review = (login,body,state='APPROVED',commit_id=head) => ({user:actor(login),body,state,commit_id,submitted_at:'2026-12-22T09:00:00Z'});
+const votes = [review('PsyGH','01: 通过\n03: 通过'), review('yoga416','02: 通过\n03: 通过')];
+
+// In-memory GitHub REST double: the only persistent task data are issue comments.
+async function pilot() {
+  const store = new Map();
+  const notes = new Map();
+  const labels = [];
+  let seq = 100, readme = '<!-- act4-demo-links -->\n---\n<!-- act4-demo-links -->';
+  const context = {eventName:'push', repo:{owner:'PsyGH',repo:'XiangshanLab-test'},payload:{repository:{default_branch:'master'}}};
+  const pr = {number:318,user:actor('student'),base:{ref:'master',repo:{full_name:'PsyGH/XiangshanLab-test'}},
+    head:{sha:head},changed_files:3,state:'open',draft:false,body:`Refs #1\n${sha}`,merged:false};
+  const files = ['01-rtl-analysis.md','02-test-description.md','03-review.md'].map(f=>({filename:`external-contribution-project/ACT4/review/PR-2618/task-1/${f}`,additions:2,status:'added'}));
+  const reviews = [];
+  const wrap = data=>({data:structuredClone(data)});
+  const get = a=>store.get(a.issue_number);
+  function add(number,user,body) {
+    const c = {id:seq++,user,body};
+    notes.get(number).push(c);
+    return c;
+  }
+  const github = {paginate:async (fn,args)=>structuredClone(await fn(args)),rest:{
+    repos:{getContent:()=>wrap({sha:'README',content:Buffer.from(readme).toString('base64')}),
+      createOrUpdateFileContents:({content})=>{readme=Buffer.from(content,'base64').toString();}},
+    issues:{
+      get:a=>wrap(get(a)), listForRepo:a=>[...store.values()].filter(i=>a.state==='all'||a.state===i.state),
+      create:({title,body})=>{const number=store.size+1;const i={number,user:bot,title,body,state:'open',labels:[],assignees:[]};store.set(number,i);notes.set(number,[]);return wrap(i);},
+      update:a=>{get(a).state=a.state;return wrap(get(a));},
+      listComments:a=>notes.get(a.issue_number),createComment:a=>wrap(add(a.issue_number,bot,a.body)),
+      updateComment:a=>{const c=[...notes.values()].flat().find(c=>c.id===a.comment_id);c.body=a.body;return wrap(c);},
+      listLabelsForRepo:()=>labels,createLabel:({name})=>labels.push({name}),
+      addLabels:a=>{for(const name of a.labels){assert.ok(labels.some(l=>l.name===name));get(a).labels.push({name});}},
+      removeLabel:a=>{get(a).labels=get(a).labels.filter(l=>l.name!==a.name);},
+      addAssignees:a=>{get(a).assignees=a.assignees.map(actor);return wrap(get(a));},removeAssignees:a=>{get(a).assignees=[];},
+    },
+    pulls:{get:()=>wrap(pr),listFiles:()=>files,listReviews:()=>reviews},
+  }};
+  const deploy = ()=>run({github,context,core:{error:assert.fail,setFailed:assert.fail}});
+  await deploy();
+  const process = (n=1,t=now)=>makeApi(github,context).process(n,t);
+  const comment = (login,body,n=1)=>add(n,actor(login),body);
+  const submit = async ()=>{comment('student','/assign');comment('PsyGH','/confirm');comment('student','/complete #318');return process();};
+  const merge = ()=>Object.assign(pr,{state:'closed',merged:true,merged_at:'2026-12-22T10:00:00Z',merge_commit_sha:'b'.repeat(40)});
+  return {process,deploy,store,notes,comment,submit,pr,files,reviews,merge,readme:()=>readme};
+}
+
+test('重复部署：两个范围，同一上游，任务号与 README 链接独立', async ()=>{
+  const p = await pilot();await p.deploy();
+  assert.equal(p.store.size,2);
+  assert.match(p.readme(),/FMUL.S · #1.*issues\/1.*FADD.S · #2.*issues\/2/);
+  for (const i of p.store.values()) {
+    assert.deepEqual(i.labels,[{name:'act4/available'}]);
+    assert.equal(p.notes.get(i.number).length,1);
+    assert.deepEqual(parseForm(i.body).errors,[]);
+  }
+});
+
+test('竞争认领、身份检查、退领与一次性到期提醒', async ()=>{
+  const p=await pilot();
+  p.comment('student','/assign');p.comment('other','/assign');p.comment('other','/confirm');
+  const pending=await p.process();assert.equal(pending.claimant,'student');assert.equal(pending.status,'pending');
+  p.comment('PsyGH','/confirm');p.comment('other','/complete #318');
+  assert.equal((await p.process()).status,'active');
+  assert.equal((await p.process(1,now+6*86400000)).reminder,true);
+  await p.process(1,now+7*86400000);
+  assert.equal(p.notes.get(1).filter(c=>c.body.includes('24 小时内')).length,1);
+  p.comment('student','/unclaim');assert.equal((await p.process()).status,'available');
+  assert.deepEqual(p.store.get(1).assignees,[]);
+});
+
+test('交付、补充、复核、合并计分，重放不重复结算，不影响第二单', async ()=>{
+  const p=await pilot();
+  assert.equal((await p.submit()).status,'review');
+  p.reviews.push(review('PsyGH','01: 补充 请附波形\n03: 通过','CHANGES_REQUESTED'),votes[1]);
+  const change = await p.process();assert.equal(change.status,'changes');
+  assert.deepEqual(change.summary.items,['待补充','通过','通过']);
+  p.reviews.push(votes[0]);assert.equal((await p.process()).status,'ready');
+  p.pr.head.sha = 'd'.repeat(40);assert.equal((await p.process()).status,'review');
+  p.reviews.push(...votes.map(v=>({...v,commit_id:p.pr.head.sha})));
+  assert.equal((await p.process()).status,'ready');p.merge();
+  assert.equal((await p.process()).award.points,1);await p.process();
+  assert.equal(p.store.get(1).state,'closed');assert.equal(p.store.get(2).state,'open');
+  assert.equal(p.notes.get(1).filter(c=>c.body.includes('记录号：task-1')).length,1);
+  assert.equal(record(p.notes.get(2),2).state.status,'available');
+});
+
+test('未通过三项审核就合并，事后补票也不发分',async ()=>{
+  const p=await pilot();await p.submit();p.merge();p.reviews.push(...votes);
+  for(let i=0;i<2;i++) {const s=await p.process();assert.equal(s.award,undefined);assert.equal(s.status,'invalid');}
+});
+
+test('拒绝错误范围和缺失材料；关闭但未合并的 PR 可以重新交付',async ()=>{
+  const p=await pilot();const missing=p.files.pop();assert.equal((await p.submit()).status,'active');
+  p.files.push(missing);p.comment('student','/complete #318');assert.equal((await p.process()).status,'review');
+  p.pr.state='closed';const state=await p.process();assert.equal(state.status,'active');assert.equal(state.pr,undefined);
+  p.pr.state='open';p.comment('student','/complete #318');assert.equal((await p.process()).status,'review');
+});
+
+test('只受理团队发布的 Review 单，独立跟进单不走学生流程；伪造记录无效',async ()=>{
+  const p=await pilot();const i=p.store.get(1);i.user=actor('other');
+  await p.process();assert.equal(i.state,'closed');
+  i.title='[ACT4 上游 Review] 跟进';i.user=actor('PsyGH');i.state='open';
+  assert.equal(await p.process(),undefined);assert.deepEqual(i.labels,[{name:'act4/followup'}]);
+  assert.equal(record([{user:actor('student'),body:p.notes.get(2)[0].body}],2).state.status,undefined);
+  i.title='[ACT4 TASK] [PR] 编写测试';assert.equal(await p.process(),undefined);
+});
+
+test('已认领的范围和分值不能被静默替换，表单还原后可继续',async ()=>{
+  const p=await pilot();const i=p.store.get(1);i.user=actor('PsyGH');
+  const body=i.body;p.comment('student','/assign');await p.process();
+  i.body=body.replace('### 任务积分\n\n1','### 任务积分\n\n500');assert.equal((await p.process()).status,'invalid');
+  i.body=body;p.comment('PsyGH','/confirm');assert.equal((await p.process()).status,'active');
+  assert.ok(parseForm(body.replace(sha,'abc')).errors.length);
+});

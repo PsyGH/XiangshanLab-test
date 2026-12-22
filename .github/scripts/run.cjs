@@ -1,0 +1,52 @@
+'use strict';
+const {makeApi, STATUSES, PREFIX, FOLLOWUP} = require('./task.cjs');
+const {ensureDemo} = require('./demo.cjs');
+
+async function setupLabels(github, repo) {
+  const api = github.rest.issues;
+  const labels = await github.paginate(api.listLabelsForRepo, {...repo, per_page:100});
+  for (const [key,[description,color]] of Object.entries(STATUSES)) {
+    const name = `act4/${key}`;
+    if (!labels.some(l => l.name === name)) await api.createLabel({...repo,name,description,color});
+  }
+}
+
+async function run({github, context, core}) {
+  const {repo, payload, eventName} = context;
+  const api = makeApi(github,context);
+  const init = eventName === 'push' || (eventName === 'workflow_dispatch' && payload.inputs?.action === 'demo');
+  if (init) {
+    await setupLabels(github,repo);
+    const demos = await ensureDemo({github,context});
+    for (const item of demos) {
+      if (item.state !== 'closed') await api.process(item.number);
+    }
+    if (demos.length === 2) {
+      const numbers = demos.map(d=>d.number);
+      const marker = '<!-- act4-demo-links -->';
+      const url = `https://github.com/${repo.owner}/${repo.repo}/issues`;
+      const block = `${marker}\n**演练入口**：[FMUL.S · #${numbers[0]}](${url}/${numbers[0]}) · [FADD.S · #${numbers[1]}](${url}/${numbers[1]})\n${marker}`;
+      const {data:file} = await github.rest.repos.getContent({...repo,path:'README.md',ref:payload.repository.default_branch});
+      const text = Buffer.from(file.content,'base64').toString('utf8');
+      const parts = text.split(marker);
+      const patched = parts.length===3 ? parts[0]+block+parts[2] : text;
+      if (text !== patched) {
+        await github.rest.repos.createOrUpdateFileContents({...repo,path:'README.md',sha:file.sha,
+          message:'docs: link the two active ACT4 rehearsal issues',branch:payload.repository.default_branch,
+          content:Buffer.from(patched).toString('base64')});
+      }
+    }
+  }
+  // A single worker reconciles all open tasks in this pilot, so rapid comments
+  // across different tasks cannot be lost if Actions replaces a pending run.
+  const open = await github.paginate(github.rest.issues.listForRepo,{...repo,state:'open',per_page:100});
+  const ids = new Set(open.filter(i=>!i.pull_request && [PREFIX,FOLLOWUP].some(p=>i.title.startsWith(p))).map(i=>i.number));
+  if (payload.issue && !payload.issue.pull_request) ids.add(payload.issue.number);
+  const failures = [];
+  for (const id of ids) {
+    try { await api.process(id); }
+    catch (err) { failures.push(id); core.error(`任务 #${id} 同步失败：${err.message}`); }
+  }
+  if (failures.length) core.setFailed(`请重试任务：${failures.join(', ')}`);
+}
+module.exports = {run,setupLabels};

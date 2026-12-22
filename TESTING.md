@@ -1,24 +1,38 @@
-# ACT4 工作流测试仓库
+# ACT4 Review 演练说明
 
-本仓库是 `XiangShanLab` 分支 `act4-task-workflow` 的最小部署快照，只保留 ACT4 工作流、Issue 模板和相关文档，不包含课程大文件。
+[待认领任务](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Favailable) · [交付指南](./README.md) · [GitHub Actions](https://github.com/PsyGH/XiangshanLab-test/actions) · [维护者名单](./.github/act4-maintainers.json)
 
-## 首次使用
+首次部署时，`ACT4 Review` 工作流会从已合并的 [riscv/riscv-arch-test#2618](https://github.com/riscv/riscv-arch-test/pull/2618) 固定快照创建 `D-fmul.s` 和 `D-fadd.s` 两张演练单。若初始化中断，在 **Actions → ACT4 Review → Run workflow** 选择 `master`、`action = demo` 重试。重复执行不会再建相同的演练单。
 
-1. 打开 **Actions**，确认工作流已启用。
-2. 手动运行 **ACT4 Labels** 工作流，创建 `act4/*` 标签。
-3. 如需提高上游 PR 状态查询限额，可在 **Settings → Secrets and variables → Actions** 添加 `ACT4_UPSTREAM_TOKEN`；不配置也能运行。
+## 走一遍认领与交付
 
-## 测试用维护者
+1. 任选一张演练单，评论 `/assign`。名单内维护者评论 `/confirm`，查看状态评论中的截止日期，留意到期提醒。另一张单应仍能独立认领。演练时发布者也可以认领自己的任务，但不能审核自己的交付 PR。
+2. 按[目录与文件名示例](./README.md#同学如何参与)提交三份文档，认领人在任务 Issue 评论 `/complete #交付PR号`（如 `/complete #318`）。演练材料须标明实际验证范围，未运行的场景写明「未验证」。
+3. 查看任务 Issue 中的同一条状态评论，核对交付 PR 和三项结果。要测试退领，可在待确认或进行中由认领人或维护者评论 `/unclaim`，任务应重新开放认领。
 
-`.github/act4-maintainers.json` 在本测试仓库中额外加入了 `PsyGH`，用于验证 `/approve` 和 `/recognize`。这份修改只用于测试，不属于上游正式配置。
+## 审核示例
 
-## 建议的验证路径
+两位名单内维护者分别进入交付 PR 的 **Files changed → Review changes**，在评审正文填写分项结论并选择 **Approve**。例如：
 
-1. 用 **ACT4 任务发布** 模板新建 Issue。
-2. 让执行人评论 `/assign`，发布者（`PsyGH`）评论 `/confirm`。
-3. 执行人勾选交付清单后评论 `/complete`。
-4. 两名维护者分别 `/approve`，第二票后应发放第一阶段 40%。
-5. 按交付形式继续：
-   - 上游 PR 类：`/upstream <PR 链接>`，等待同步任务确认全部 merged 后发放 60%。
-   - 上游 Issue 类：先提交 `riscv/riscv-arch-test` 的上游 Issue，再由维护者 `/recognize <上游 Issue 链接>`，发放第二阶段 60% 并关闭。
-6. 验证提前关闭会被 `guard-close` 重新打开。
+审核人 A：
+
+```text
+01: 通过
+03: 通过
+```
+
+审核人 B：
+
+```text
+02: 通过
+03: 通过
+```
+
+需要修改时选择 **Request changes**，例如 `01: 补充 请标出目标用例写回时的周期和信号名。` 认领人在原 PR 推送修改后，两位审核人需重新审核最新提交。普通评论不算批准。如任务状态尚未刷新，可在任务 Issue 下评论 `/sync`。
+
+等两位审核人都批准、三项均通过且没有尚未处理的修改请求后，确认任务已出现 `act4/ready`，再由维护者手动合并。此试点未设置分支保护，提前合并不会自动计分。
+
+## 预期结果
+
+- 交付 PR 合并后，对应任务关闭，状态评论记录一次模拟积分；另一张任务的状态与积分不受影响。
+- 如需练习汇总意见，可另开[上游跟进单](https://github.com/PsyGH/XiangshanLab-test/issues/new?template=followup.yml)，手动记录材料来源、署名和处理结果。演练无需在真实上游 PR 留言。

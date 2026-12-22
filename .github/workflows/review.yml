@@ -1,0 +1,73 @@
+name: ACT4 Review
+on:
+  push:
+    branches: [master]
+    paths: ['.github/workflows/review.yml', '.github/scripts/demo.cjs']
+  issues:
+    types: [opened, edited, closed, reopened]
+  issue_comment:
+    types: [created]
+  workflow_run:
+    workflows: ['ACT4 PR signal']
+    types: [completed]
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'sync：同步任务；demo：创建或修复两张演练单'
+        type: choice
+        options: [sync, demo]
+        default: sync
+
+permissions: {}
+concurrency:
+  group: act4-review-pilot
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: >-
+      github.repository == 'PsyGH/XiangshanLab-test' &&
+      (github.event_name != 'issue_comment' || (!github.event.issue.pull_request && startsWith(github.event.comment.body, '/'))) &&
+      github.event_name != 'push' &&
+      (github.event_name != 'workflow_dispatch' || (github.ref == 'refs/heads/master' && inputs.action != 'demo'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      # Only run trusted scripts from master. Never download a PR or its artifacts.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/heads/master
+          persist-credentials: false
+      - name: Reconcile claims, approvals and merges
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            await require('./.github/scripts/run.cjs').run({github, context, core});
+
+  deploy:
+    if: >-
+      github.repository == 'PsyGH/XiangshanLab-test' && github.ref == 'refs/heads/master' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.action == 'demo'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/heads/master
+          persist-credentials: false
+      - run: node --test .github/scripts/*.test.cjs
+      - name: Create labels, rehearsal issues and README links
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            await require('./.github/scripts/run.cjs').run({github, context, core});
