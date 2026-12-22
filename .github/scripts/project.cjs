@@ -41,25 +41,47 @@ async function dedicatedProject(github, repo) {
   return {project,viewer};
 }
 
+async function projectFields(github, projectId) {
+  // On a new project, field(name:...) raises NOT_FOUND instead of returning null.
+  const fields = new Map();
+  let after, view;
+  do {
+    const {node} = await github.graphql(`query ProjectFields($projectId:ID!, $after:String) {
+      node(id:$projectId) { ... on ProjectV2 {
+        fields(first:100, after:$after) {
+          pageInfo { hasNextPage endCursor }
+          nodes {
+            ... on ProjectV2FieldCommon { id name dataType databaseId }
+            ... on ProjectV2SingleSelectField { options { id name } }
+          }
+        }
+        views(first:100) { nodes { name number } }
+      } }
+    }`, {projectId,after});
+    for (const field of node.fields.nodes) if (field) fields.set(field.name,field);
+    view = node.views.nodes.find(v=>v?.name===VIEW);
+    after = node.fields.pageInfo.hasNextPage && node.fields.pageInfo.endCursor;
+  } while (after);
+  const progress = fields.get(PROGRESS), due = fields.get(DUE);
+  if ((progress && progress.dataType!=='SINGLE_SELECT') || (due && due.dataType!=='DATE')) {
+    throw new Error('任务进度或截止日期字段配置不兼容，请在项目中核对');
+  }
+  return {progress,due,view};
+}
+
 async function syncProject({github,repo,items}) {
   const {project,viewer} = await dedicatedProject(github,repo);
   const projectId = project.id;
-  const {node} = await github.graphql(`query ProjectFields($projectId:ID!, $progress:String!, $due:String!) {
-    node(id:$projectId) { ... on ProjectV2 {
-      progress:field(name:$progress) { ... on ProjectV2SingleSelectField { id databaseId options { id name } } }
-      due:field(name:$due) { ... on ProjectV2Field { id dataType } }
-      views(first:100) { nodes { name } }
-    } }
-  }`, {projectId,progress:PROGRESS,due:DUE});
+  const existing = await projectFields(github,projectId);
   const create = async input=>(await github.graphql(`mutation CreateField($input:CreateProjectV2FieldInput!) {
     createProjectV2Field(input:$input) { projectV2Field {
       ... on ProjectV2SingleSelectField { id databaseId options { id name } }
       ... on ProjectV2Field { id dataType }
     } }
   }`, {input:{projectId,...input}})).createProjectV2Field.projectV2Field;
-  const progress = node.progress || await create({name:PROGRESS,dataType:'SINGLE_SELECT',
+  const progress = existing.progress || await create({name:PROGRESS,dataType:'SINGLE_SELECT',
     singleSelectOptions:Object.values(STATES).map(([name,color])=>({name,color,description:name}))});
-  const due = node.due || await create({name:DUE,dataType:'DATE'});
+  const due = existing.due || await create({name:DUE,dataType:'DATE'});
   const options = new Map(progress.options?.map(o=>[o.name,o.id]));
   if (due.dataType!=='DATE' || Object.values(STATES).some(([name])=>!options.has(name))) {
     throw new Error('任务进度或截止日期字段配置不兼容，请在项目中核对');
@@ -110,16 +132,20 @@ async function syncProject({github,repo,items}) {
   }
 
   // GraphQL view creation does not currently expose vertical grouping.
-  if (!node.views.nodes.some(v=>v?.name===VIEW) && progress.databaseId && viewer.databaseId) {
+  let viewNumber = existing.view?.number;
+  if (!existing.view && progress.databaseId && viewer.databaseId) {
     try {
-      await github.request('POST /users/{user_id}/projectsV2/{project_number}/views', {
+      const {data} = await github.request('POST /users/{user_id}/projectsV2/{project_number}/views', {
         user_id:String(viewer.databaseId), project_number:project.number, name:VIEW, layout:'board',
         vertical_group_by:[progress.databaseId], headers:{'X-GitHub-Api-Version':'2026-03-10'},
       });
+      viewNumber = data.number ?? data.value?.number;
     } catch (error) {
       console.warn(`任务已同步，无法创建分栏视图（${error.status || '请求失败'}），可在项目中按「${PROGRESS}」分栏。`);
     }
   }
-  return {url:project.url,number:project.number};
+  const url = viewNumber ? `${project.url}/views/${viewNumber}` : project.url;
+  console.info(`ACT4 任务看板：${url}（已同步 ${items.length} 项任务）`);
+  return {url,number:project.number};
 }
 module.exports = {syncProject};

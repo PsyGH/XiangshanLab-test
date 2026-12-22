@@ -23,10 +23,14 @@ function fixture() {
           owner:{id:'U'},public:false,closed:false,repositories:{totalCount:1,nodes:[repository]}};
         projects.push(projectV2);return {createProjectV2:{projectV2}};
       }
-      case 'ProjectFields':return {node:{...fields,views:{nodes:views}}};
+      case 'ProjectFields': {
+        if (/\bfield\s*\(/.test(query) && (!fields.progress || !fields.due)) throw new Error('NOT_FOUND: ProjectV2Field');
+        const list = after ? page(Object.values(fields)) : page([{name:'Status',id:'builtin'}],'custom');
+        return {node:{fields:list,views:{nodes:views}}};
+      }
       case 'CreateField': {
         const key=input.dataType==='DATE'?'due':'progress';
-        fields[key]={id:key,dataType:input.dataType,databaseId:77,options:input.singleSelectOptions?.map(o=>({...o,id:`option-${o.name}`}))};
+        fields[key]={name:input.name,id:key,dataType:input.dataType,databaseId:77,options:input.singleSelectOptions?.map(o=>({...o,id:`option-${o.name}`}))};
         return {createProjectV2Field:{projectV2Field:fields[key]}};
       }
       case 'ProjectCards': return {node:{items:after ? page(cards) : page([], 'items')}};
@@ -47,7 +51,8 @@ function fixture() {
       writes.push('CreateView');
       assert.match(route,/^POST .*projectsV2.*views$/);
       assert.equal(params.project_number,8);assert.equal(params.layout,'board');
-      assert.deepEqual(params.vertical_group_by,[77]);views.push({name:params.name});
+      assert.deepEqual(params.vertical_group_by,[77]);views.push({name:params.name,number:2});
+      return {data:{number:2}};
     },
   };
   const sync=(items=[task])=>syncProject({github,repo,items});
@@ -58,18 +63,32 @@ test('同仓两项任务入板；北京时间跨年，分页重跑无写入，�
   const f=fixture();
   const other={nodeId:'I_2',number:2,type:'Issue',status:'available'};
   const result=await f.sync([task,other]);
-  assert.deepEqual(result,{url:f.projects[0].url,number:8});
+  assert.deepEqual(result,{url:`${f.projects[0].url}/views/2`,number:8});
   assert.equal(f.views.length,1);
   assert.equal(f.cards[0].due.date,'2027-01-01');
   assert.equal(f.cards[0].progress.optionId,'option-进行中');
   assert.equal(f.cards[1].progress.optionId,'option-待认领');
   f.writes.length=0;
-  await f.sync([task,other]);
+  assert.deepEqual(await f.sync([task,other]),result);
   assert.deepEqual(f.writes,[]);
   await f.sync([{...task,status:'available',due:undefined}]);
   assert.deepEqual(f.writes,['SetField','ClearDate']);
   assert.equal(f.cards[0].due,undefined);
   assert.equal(f.cards.length,2);
+});
+
+test('首次初始化中断后复用已建项目，仅补齐缺失字段，遇到同名错误类型时停止',async ()=>{
+  const f=fixture();
+  await f.sync([]);
+  delete f.fields.due;
+  f.writes.length=0;
+  await f.sync([]);
+  assert.deepEqual(f.writes,['CreateField']);
+  assert.equal(f.fields.due.dataType,'DATE');
+  f.fields.due.dataType='TEXT';
+  f.writes.length=0;
+  await assert.rejects(f.sync(),/不兼容/);
+  assert.deepEqual(f.writes,[]);
 });
 
 test('禁止对其他仓库、非 owner 令牌、公开或未独占关联的同名项目执行写入', async ()=>{
