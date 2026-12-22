@@ -1,6 +1,6 @@
 # ACT4 Review 演练说明
 
-[待认领任务](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Favailable) · [交付指南](./README.md) · [GitHub Actions](https://github.com/PsyGH/XiangshanLab-test/actions) · [维护者名单](./.github/act4-maintainers.json)
+[待认领 Review 任务](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Freview-task%20label%3Aact4%2Favailable) · [交付指南](./README.md) · [GitHub Actions](https://github.com/PsyGH/XiangshanLab-test/actions) · [维护者名单](./.github/act4-maintainers.json)
 
 首次部署时，`ACT4 Review` 工作流会从已合并的 [riscv/riscv-arch-test#2618](https://github.com/riscv/riscv-arch-test/pull/2618) 固定快照创建 `D-fmul.s` 和 `D-fadd.s` 两张演练单。若初始化中断，在 **Actions → ACT4 Review → Run workflow** 选择 `master`、`action = demo` 重试。重复执行不会再建相同的演练单。
 

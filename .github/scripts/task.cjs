@@ -10,11 +10,20 @@ const PREFIX = '[TASK] Review: ';
 const LEGACY = '[ACT4 TASK] [Review] ';
 const isReview = issue => issue.title.startsWith(PREFIX) || issue.title.startsWith(LEGACY);
 const FOLLOWUP = '[ACT4 上游 Review] ';
+const isInvestigation = issue => /^\[TASK\] Issue: \S/.test(issue.title);
+const CATEGORIES = {
+  'review-task': ['Review 评审任务', '0e7490'], issue: ['Issue 调研任务', '3556a8'],
+};
 const STATUSES = {
   available: ['待认领', '238636'], pending: ['待确认', 'f9d0c4'], active: ['进行中', '0969da'],
   review: ['待验收', '8250df'], changes: ['待补充', 'cc5511'], ready: ['待合并', '1a7f37'],
   completed: ['已完成', '006b75'], invalid: ['待修正', 'b60205'], followup: ['上游跟进', '5319e7'],
 };
+const LABELS = {...CATEGORIES, ...STATUSES};
+const hasManagedLabel = issue => issue.labels.some(l=>isManaged(l.name));
+function isManaged(name) {
+  return name.startsWith('act4/') && Object.hasOwn(LABELS, name.slice(5));
+}
 const same = (a,b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
 const isTeam = login => maintainers.some(name => same(name,login));
 const chinaTime = ms => new Date(ms + 8 * 3600000).toISOString().slice(0,16).replace('T',' ') + '（北京时间）';
@@ -130,29 +139,33 @@ function makeApi(github, context, core = {setFailed: message=>{throw new Error(m
       const summary = reviewSummary({reviews:eligible,head:pr.head.sha,claimant:s.claimant,maintainers});
       return {errors, pr, summary};
     },
-    async label(issue, status) {
+    async label(issue, category, status) {
+      // Patch only our own labels. Never replace a maintainer's unrelated labels.
+      const params = {...repo, issue_number:issue.number};
       const current = issue.labels.map(l=>l.name);
-      const desired = `act4/${status}`;
-      if (!current.includes(desired)) await issues.addLabels({...repo,issue_number:issue.number,labels:[desired]});
-      for (const key of Object.keys(STATUSES)) {
-        if (key !== status && current.includes(`act4/${key}`)) {
-          await issues.removeLabel({...repo, issue_number:issue.number, name:`act4/${key}`});
-        }
+      const desired = [category,status].filter(Boolean).map(key=>`act4/${key}`);
+      const missing = desired.filter(name=>!current.includes(name));
+      if (missing.length) await issues.addLabels({...params,labels:missing});
+      for (const name of current) {
+        if (isManaged(name) && !desired.includes(name)) await issues.removeLabel({...params,name});
       }
     },
     async process(number, now = Date.now()) {
       const params = {...repo, issue_number:number};
       const {data:issue} = await issues.get(params);
       if (issue.pull_request) return;
-      if (issue.title.startsWith(FOLLOWUP)) {
-        if (isTeam(issue.user.login)) await this.label(issue,'followup');
+      if (!isReview(issue)) {
+        // The investigation category is independent of the Review claim and delivery rules.
+        if (isTeam(issue.user.login) && isInvestigation(issue)) await this.label(issue,'issue');
+        else if (isTeam(issue.user.login) && issue.title.startsWith(FOLLOWUP)) await this.label(issue,null,'followup');
+        else if (hasManagedLabel(issue)) await this.label(issue);
         return;
       }
-      if (!isReview(issue)) return;
       const comments = await list(issues.listComments,params);
       const {comment,state:s} = record(comments,number);
       const post = body => issues.createComment({...params,body});
       if (!isTeam(issue.user.login) && !isDemo(issue)) {
+        if (hasManagedLabel(issue)) await this.label(issue);
         if (issue.state === 'open') {
           await post('Review 任务由团队统一发布。请从仓库首页的待认领任务中选择，在对应任务下评论 `/assign`。');
           await issues.update({...params,state:'closed',state_reason:'not_planned'});
@@ -166,7 +179,10 @@ function makeApi(github, context, core = {setFailed: message=>{throw new Error(m
         if (s.claimant && s.spec.fingerprint !== spec.fingerprint) {
           errors.push('认领后任务内容发生变化，验收已暂停。请维护者恢复原表单；如需改范围，请退领后再修改。');
         }
-        if (issue.state === 'closed' && !s.claimant) return;
+        if (issue.state === 'closed' && !s.claimant) {
+          await this.label(issue,'review-task');
+          return;
+        }
         if (s.claimant && s.spec.days && !s.spec.hours) s.spec.hours = s.spec.days * 8;
         if (!s.claimant && !errors.length) s.spec = spec;
         // Commands are consumed in order, even when a burst of events is coalesced.
@@ -265,7 +281,7 @@ function makeApi(github, context, core = {setFailed: message=>{throw new Error(m
       const body = statusBody(s);
       if (!comment) await post(body);
       else if (comment.body !== body) await issues.updateComment({...repo,comment_id:comment.id,body});
-      await this.label(issue,s.status);
+      await this.label(issue,'review-task',s.status);
       if (s.award && issue.state !== 'closed') await issues.update({...params,state:'closed',state_reason:'completed'});
       if (!s.award && s.claimant && issue.state === 'closed') await issues.update({...params,state:'open'});
       return s;
@@ -273,4 +289,4 @@ function makeApi(github, context, core = {setFailed: message=>{throw new Error(m
   };
 }
 
-module.exports = {makeApi,STATUSES,parseForm,isReview,FOLLOWUP,record};
+module.exports = {makeApi,STATUSES,LABELS,parseForm,isReview,isInvestigation,hasManagedLabel,FOLLOWUP,record};

@@ -4,7 +4,9 @@ on:
     branches: [master]
     paths: ['.github/workflows/review.yml', '.github/scripts/demo.cjs']
   issues:
-    types: [opened, edited, closed, reopened]
+    types: [opened, edited, closed, reopened, labeled, unlabeled, assigned, unassigned]
+  label:
+    types: [deleted]
   issue_comment:
     types: [created]
   workflow_run:
@@ -44,7 +46,7 @@ jobs:
         with:
           ref: refs/heads/master
           persist-credentials: false
-      - name: Reconcile claims, approvals and merges
+      - name: Reconcile task labels, claims, approvals and merges
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           script: |

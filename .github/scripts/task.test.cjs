@@ -11,6 +11,11 @@ const head = 'a'.repeat(40);
 const review = (login,body,state='APPROVED',commit_id=head) => ({user:actor(login),body,state,commit_id,submitted_at:'2026-12-22T09:00:00Z'});
 const votes = [review('PsyGH','01: 通过\n03: 通过'), review('yoga416','02: 通过\n03: 通过')];
 
+function checkReviewLabels(issue, status, ...extra) {
+  assert.deepEqual(issue.labels.map(l=>l.name).sort(), ['act4/review-task', `act4/${status}`, ...extra].sort(),
+    `任务 #${issue.number} 应仅保留 Review 类别、${status} 状态及无关标签`);
+}
+
 // In-memory GitHub REST double: the only persistent task data are issue comments.
 async function pilot() {
   const store = new Map();
@@ -45,13 +50,15 @@ async function pilot() {
     },
     pulls:{get:()=>wrap(pr),listFiles:()=>files,listReviews:()=>reviews},
   }};
-  const deploy = ()=>run({github,context,core:{error:assert.fail,setFailed:assert.fail}});
+  const dispatch = eventName=>run({github,context:{...context,eventName},core:{error:assert.fail,setFailed:assert.fail}});
+  const deploy = ()=>dispatch('push');
+  const sync = ()=>dispatch('schedule');
   await deploy();
   const process = (n=1,t=now)=>makeApi(github,context).process(n,t);
   const comment = (login,body,n=1)=>add(n,actor(login),body);
   const submit = async ()=>{comment('student','/assign');comment('PsyGH','/confirm');comment('student','/complete #318');return process();};
   const merge = ()=>Object.assign(pr,{state:'closed',merged:true,merged_at:'2026-12-22T10:00:00Z',merge_commit_sha:'b'.repeat(40)});
-  return {process,deploy,store,notes,comment,submit,pr,files,reviews,merge,issues:github.rest.issues,readme:()=>readme};
+  return {process,deploy,sync,store,notes,comment,submit,pr,files,reviews,merge,issues:github.rest.issues,readme:()=>readme};
 }
 
 test('重复部署：两个范围，同一上游，任务号与 README 链接独立', async ()=>{
@@ -59,37 +66,76 @@ test('重复部署：两个范围，同一上游，任务号与 README 链接独
   assert.equal(p.store.size,2);
   assert.match(p.readme(),/FMUL.S · #1.*issues\/1.*FADD.S · #2.*issues\/2/);
   for (const i of p.store.values()) {
-    assert.deepEqual(i.labels,[{name:'act4/available'}]);
+    checkReviewLabels(i,'available');
     assert.equal(p.notes.get(i.number).length,1);
     assert.deepEqual(parseForm(i.body).errors,[]);
   }
+});
+
+test('定时同步修复误删的类别和冲突状态，保留普通标签及自定义 act4 标签', async ()=>{
+  const p=await pilot();
+  const extra=['documentation','act4/floating-point'];
+  for (const name of extra) p.issues.createLabel({name});
+  p.issues.removeLabel({issue_number:1,name:'act4/review-task'});
+  p.issues.addLabels({issue_number:1,labels:['act4/active','act4/completed',...extra]});
+  await p.sync();
+  checkReviewLabels(p.store.get(1),'available',...extra);
+  p.comment('student','/assign');
+  await p.sync();
+  checkReviewLabels(p.store.get(1),'pending',...extra);
+  checkReviewLabels(p.store.get(2),'available');
+});
+
+test('删除仓库级类别和状态标签后，定时同步重建并恢复两张任务单', async ()=>{
+  const p=await pilot();
+  const names=['act4/review-task','act4/available'];
+  const labels=p.issues.listLabelsForRepo();
+  for (const name of names) {
+    const index=labels.findIndex(l=>l.name===name);
+    assert.notEqual(index,-1);
+    labels.splice(index,1);
+    for (const issue of p.store.values()) p.issues.removeLabel({issue_number:issue.number,name});
+  }
+  await p.sync();
+  await p.sync();
+  for (const name of names) assert.equal(labels.filter(l=>l.name===name).length,1);
+  for (const issue of p.store.values()) checkReviewLabels(issue,'available');
 });
 
 test('竞争认领、身份检查、退领与一次性到期提醒', async ()=>{
   const p=await pilot();
   p.comment('student','/assign');p.comment('other','/assign');p.comment('other','/confirm');
   const pending=await p.process();assert.equal(pending.claimant,'student');assert.equal(pending.status,'pending');
+  checkReviewLabels(p.store.get(1),'pending');
   p.comment('PsyGH','/confirm');p.comment('other','/complete #318');
   const active=await p.process();assert.equal(active.status,'active');
+  checkReviewLabels(p.store.get(1),'active');
   assert.equal(active.due,now+2*86400000);
   assert.equal((await p.process(1,now+86400000)).reminder,true);
   await p.process(1,now+7*86400000);
   assert.equal(p.notes.get(1).filter(c=>c.body.includes('24 小时内')).length,1);
   p.comment('student','/unclaim');assert.equal((await p.process()).status,'available');
   assert.deepEqual(p.store.get(1).assignees,[]);
+  checkReviewLabels(p.store.get(1),'available');
 });
 
 test('交付、补充、复核、合并计分，重放不重复结算，不影响第二单', async ()=>{
   const p=await pilot();
   assert.equal((await p.submit()).status,'review');
+  checkReviewLabels(p.store.get(1),'review');
   p.reviews.push(review('PsyGH','01: 补充 请附波形\n03: 通过','CHANGES_REQUESTED'),votes[1]);
   const change = await p.process();assert.equal(change.status,'changes');
+  checkReviewLabels(p.store.get(1),'changes');
   assert.deepEqual(change.summary.items,['待补充','通过','通过']);
   p.reviews.push(votes[0]);assert.equal((await p.process()).status,'ready');
   p.pr.head.sha = 'd'.repeat(40);assert.equal((await p.process()).status,'review');
   p.reviews.push(...votes.map(v=>({...v,commit_id:p.pr.head.sha})));
-  assert.equal((await p.process()).status,'ready');p.merge();
+  assert.equal((await p.process()).status,'ready');
+  checkReviewLabels(p.store.get(1),'ready');
+  p.merge();
   assert.equal((await p.process()).award.points,1);await p.process();
+  checkReviewLabels(p.store.get(1),'completed');
+  checkReviewLabels(p.store.get(2),'available');
   assert.equal(p.store.get(1).state,'closed');assert.equal(p.store.get(2).state,'open');
   assert.equal(p.notes.get(1).filter(c=>c.body.includes('记录号：task-1')).length,1);
   assert.equal(record(p.notes.get(2),2).state.status,'available');
@@ -111,7 +157,9 @@ test('只受理团队发布的 Review 单，独立跟进单不走学生流程；
   const p=await pilot();const i=p.store.get(1);i.user=actor('other');
   await p.process();assert.equal(i.state,'closed');
   i.title='[ACT4 上游 Review] 跟进';i.user=actor('PsyGH');i.state='open';
-  assert.equal(await p.process(),undefined);assert.deepEqual(i.labels,[{name:'act4/followup'}]);
+  await p.sync();
+  assert.deepEqual(i.labels,[{name:'act4/followup'}]);
+  checkReviewLabels(p.store.get(2),'available');
   assert.equal(record([{user:actor('student'),body:p.notes.get(2)[0].body}],2).state.status,undefined);
   i.title='[ACT4 TASK] [PR] 编写测试';assert.equal(await p.process(),undefined);
 });
@@ -166,4 +214,17 @@ test('发布时显示具体目录，0 号和 1 号独立，未拆分的任务不
   assert.equal((await p.submit()).status,'active');
   p.files.forEach(file=>file.filename=file.filename.replace('/2618/0/','/2618/'));
   p.comment('student','/complete #318');assert.equal((await p.process()).status,'review');
+});
+
+
+test('无上游链接的调研单只标类别，不会进入待认领 Review 清单', async ()=>{
+  const p = await pilot();
+  const task = p.store.get(1);
+  Object.assign(task,{user:actor('PsyGH'),title:'[TASK] Issue: 调研一个处理器异常',body:'整理复现依据'});
+  await p.sync();
+  assert.deepEqual(task.labels,[{name:'act4/issue'}]);
+  task.title='普通讨论';
+  await p.sync();
+  assert.deepEqual(task.labels,[]);
+  checkReviewLabels(p.store.get(2),'available');
 });
