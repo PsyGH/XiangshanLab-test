@@ -44,9 +44,6 @@ function parseForm(body, legacy = false) {
     errors.push('整个 PR 无需子任务编号。若已拆分，请选择「指定部分」。');
   }
   const original = sections.has('任务范围') && !sections.has('任务背景与目标');
-  if (!original && !['riscv-specification','microarchitecture-analysis','scenarios-analysis'].includes(section('所属目录'))) {
-    errors.push('请选择所属目录。');
-  }
   for (const key of [original ? '任务范围' : '任务背景与目标','香山验证条件']) {
     if (!section(key) || section(key) === '_No response_') errors.push(`请填写「${key}」。`);
   }
@@ -69,6 +66,7 @@ function parseForm(body, legacy = false) {
   try { hours = timing.estimatedHours(body); } catch (err) { errors.push(err.message); }
   const checklist = section('交付清单').replace(/\[[xX]\]/g,'[ ]');
   if ((checklist.match(/^\s*[-*] \[ \] \S/gm) || []).length < 3) errors.push('请在交付清单列出三份 Review 材料。');
+  // Keep the old form field in the fingerprint of existing claims only. It never selects a path.
   const scope = original ? [section('任务范围'),section('香山验证条件'),section('对比基线与参考资料')]
     : [section('任务背景与目标'),section('香山验证条件'),section('补充信息'),section('所属目录')];
   if (subtask !== null) scope.push(subtask);
@@ -91,7 +89,7 @@ function record(comments, number) {
 
 function statusBody(s) {
   const encoded = Buffer.from(JSON.stringify(s)).toString('base64');
-  const text = [`<!-- act4-review-v1:${encoded} -->`, `### ACT4 Review · ${STATUSES[s.status][0]}`];
+  const text = [`<!-- act4-review-v1:${encoded} -->`, `### ACT4 Review · ${STATUSES[s.status][0]}`, '所属目录：`ACT4-Contribution`'];
   if (s.spec) text.push(`上游 PR：riscv/riscv-arch-test#${s.spec.upstream} · 本单 ${s.spec.points} 分 · 预估工时 ${s.spec.hours ?? s.spec.days*8} 小时`);
   if (s.spec && s.status !== 'invalid') {
     const part = s.spec.subtask == null ? '未拆分' : `子任务 ${s.spec.subtask}`;

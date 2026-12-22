@@ -18,13 +18,11 @@ function isDemo(issue) {
 function taskBody({op, fd, fs2, other, subtask}) {
   const path = `tests/rv64i/D/D-${op}.s-00.S`;
   const instruction = `${op.toUpperCase()}.S`;
-  return `> **演练任务** · 仅在本测试仓库提交材料、模拟验收和计分。上游 PR 已合并，请勿向上游发评论或提交 Review。
+  return `> **所属目录：\`ACT4-Contribution\`**
+>
+> **演练任务** · 仅在本测试仓库提交材料、模拟验收和计分。上游 PR 已合并，请勿向上游发评论或提交 Review。
 >
 > 在本单下评论 \`/assign\` 申请认领。由仓库所有者 PsyGH 评论 \`/confirm\` 确认。成为 Assignee 后，提交一个包含三份材料的 PR，再回到这里评论 \`/complete #交付PR号\`。
-
-### 所属目录
-
-riscv-specification
 
 ### 任务背景与目标
 
@@ -101,9 +99,12 @@ async function ensureDemo({github, context}) {
     if (found) {
       // Upgrade only unclaimed demos with just the initial bot comment. Never rewrite an active task.
       if (found.state === 'open' && (found.title.startsWith('[ACT4 TASK] [Review] 演练') || found.title === title) &&
-          !found.body.includes('### 子任务编号') && found.assignees?.length === 0 &&
+          (!found.body.includes('### 子任务编号') || found.body.includes('### 所属目录')) && found.assignees?.length === 0 &&
           found.labels?.some(l=>l.name==='act4/available') && found.comments === 1) {
-        const {data} = await github.rest.issues.update({owner,repo,issue_number:found.number,title,body:taskBody(demo)});
+        const body = found.body.includes('### 子任务编号')
+          ? found.body.replace(/^### 所属目录\r?\n\s*[^\r\n]+/m, '**所属目录：`ACT4-Contribution`**')
+          : taskBody(demo);
+        const {data} = await github.rest.issues.update({owner,repo,issue_number:found.number,title,body});
         result.push(data);
       } else result.push(found);
       continue;
