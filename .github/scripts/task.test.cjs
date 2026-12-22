@@ -39,8 +39,8 @@ async function pilot() {
       createOrUpdateFileContents:({content})=>{readme=Buffer.from(content,'base64').toString();}},
     issues:{
       get:a=>wrap(get(a)), listForRepo:a=>[...store.values()].filter(i=>a.state==='all'||a.state===i.state),
-      create:({title,body})=>{const number=store.size+1;const i={number,user:bot,title,body,state:'open',labels:[],assignees:[]};store.set(number,i);notes.set(number,[]);return wrap(i);},
-      update:a=>{get(a).state=a.state;return wrap(get(a));},
+      create:({title,body})=>{const number=store.size+1;const i={number,node_id:`I_${number}`,html_url:`https://github.com/PsyGH/XiangshanLab-test/issues/${number}`,user:bot,title,body,state:'open',labels:[],assignees:[]};store.set(number,i);notes.set(number,[]);return wrap(i);},
+      update:a=>{for (const key of ['state','title','body']) if (a[key] !== undefined) get(a)[key]=a[key];return wrap(get(a));},
       listComments:a=>notes.get(a.issue_number),createComment:a=>wrap(add(a.issue_number,bot,a.body)),
       updateComment:a=>{const c=[...notes.values()].flat().find(c=>c.id===a.comment_id);c.body=a.body;return wrap(c);},
       listLabelsForRepo:()=>labels,createLabel:({name})=>labels.push({name}),
@@ -63,9 +63,11 @@ async function pilot() {
 
 test('重复部署：两个范围，同一上游，任务号与 README 链接独立', async ()=>{
   const p = await pilot();await p.deploy();
-  assert.equal(p.store.size,2);
+  assert.equal(p.store.size,3);
+  assert.match(p.readme(),/社区任务大厅.*issues\/3/);
+  assert.match(p.store.get(3).body,/ACT4-1.*Review\/2618\/0\//);
   assert.match(p.readme(),/FMUL.S · #1.*issues\/1.*FADD.S · #2.*issues\/2/);
-  for (const i of p.store.values()) {
+  for (const i of [p.store.get(1),p.store.get(2)]) {
     checkReviewLabels(i,'available');
     assert.equal(p.notes.get(i.number).length,1);
     assert.deepEqual(parseForm(i.body).errors,[]);
@@ -99,7 +101,8 @@ test('删除仓库级类别和状态标签后，定时同步重建并恢复两�
   await p.sync();
   await p.sync();
   for (const name of names) assert.equal(labels.filter(l=>l.name===name).length,1);
-  for (const issue of p.store.values()) checkReviewLabels(issue,'available');
+  for (const issue of [p.store.get(1),p.store.get(2)]) checkReviewLabels(issue,'available');
+  assert.deepEqual(p.store.get(3).labels,[]);
 });
 
 test('竞争认领、身份检查、退领与一次性到期提醒', async ()=>{
@@ -227,4 +230,26 @@ test('无上游链接的调研单只标类别，不会进入待认领 Review 清
   await p.sync();
   assert.deepEqual(task.labels,[]);
   checkReviewLabels(p.store.get(2),'available');
+});
+
+
+test('任务大厅随认领、退领及合并同步，重复同步不新建大厅，不丢失已完成项', async ()=>{
+  const p=await pilot();
+  const hall = p.store.get(3);
+  p.comment('student','/assign');
+  const items = await p.sync();
+  assert.equal(items.length,2);
+  assert.match(hall.body,/ACT4-1.*待确认.*student/);
+  assert.match(hall.body,/ACT4-2.*Review\/2618\/1/);
+  p.comment('PsyGH','/confirm');
+  await p.sync();
+  assert.match(hall.body,/ACT4-1.*进行中.*student/);
+  p.comment('student','/unclaim');
+  await p.sync();
+  assert.doesNotMatch(hall.body,/student/);
+  await p.submit(); p.reviews.push(...votes); await p.sync();
+  assert.match(hall.body,/ACT4-1.*待合并.*PR 318/);
+  p.merge(); await p.sync(); await p.sync();
+  assert.match(hall.body,/ACT4-1.*已完成.*PR 318/);
+  assert.equal(p.store.size,3);
 });

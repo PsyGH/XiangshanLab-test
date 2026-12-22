@@ -289,4 +289,4 @@ function makeApi(github, context, core = {setFailed: message=>{throw new Error(m
   };
 }
 
-module.exports = {makeApi,STATUSES,LABELS,parseForm,isReview,isInvestigation,hasManagedLabel,FOLLOWUP,record};
+module.exports = {makeApi,STATUSES,LABELS,parseForm,isReview,isInvestigation,isTeam,hasManagedLabel,FOLLOWUP,record};

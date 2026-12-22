@@ -44,3 +44,15 @@
 
 - 交付 PR 合并后，对应任务关闭，状态评论记录一次模拟积分；另一张任务的状态与积分不受影响。
 - 团队可参考[上游跟进记录](./XiangShanLab-user-guide/ACT4-user-guide/upstream-followup.md)汇总意见。演练无需在真实上游 PR 留言。
+
+## Projects
+
+仓库首页的「社区任务大厅」由机器人维护，使用者只需能访问本仓库。每张任务以本仓库 Issue 号标识。认领、退领和验收请在对应任务单操作，工作流完成后刷新大厅。用两张演练单测试时，认领第一张后应只剩第二张待认领，退领后第一张应重新出现。
+
+团队还可以启用独立的私有 GitHub Project。这个步骤仅需仓库所有者操作一次：
+
+1. 使用 `PsyGH` 在 [GitHub 个人令牌设置](https://github.com/settings/tokens) 创建短期 classic token，勾选 `project` 和 `repo`。[GitHub 授权说明](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/automating-projects-using-actions)。`repo` 的权限不限于这个仓库；仅使用任务大厅时无需创建令牌。
+2. 在[测试仓库的 Actions Secrets](https://github.com/PsyGH/XiangshanLab-test/settings/secrets/actions) 选择 **New repository secret**，名称为 `ACT4_PROJECT_TOKEN`，值为上一步的令牌。不要将令牌写入代码、Issue 或聊天。
+3. 打开 [Actions → ACT4 Review](https://github.com/PsyGH/XiangshanLab-test/actions/workflows/review.yml)，点击 **Run workflow**，选择 `master` 和 `sync`。在运行摘要中打开「ACT4 任务看板」。未配置 Secret 时该同步步骤会跳过。
+
+首次同步会创建或复用仅关联本测试仓库的私有项目 `ACT4 任务看板 · XiangshanLab-test`。按「任务进度」查看卡片；若自动创建视图失败，可新建 Board 并选该字段作为列。截止日期按北京时间计算，具体时刻以任务单为准。看板进度由任务单单向同步，手动拖动卡片不会替代认领或验收。删除 Secret 即可停止后续 Projects 同步，任务大厅仍可使用。

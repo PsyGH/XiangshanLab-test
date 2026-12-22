@@ -2,7 +2,7 @@ name: ACT4 Review
 on:
   push:
     branches: [master]
-    paths: ['.github/workflows/review.yml', '.github/scripts/demo.cjs']
+    paths: ['.github/workflows/review.yml', '.github/scripts/*.cjs']
   issues:
     types: [opened, edited, closed, reopened, labeled, unlabeled, assigned, unassigned]
   label:
@@ -47,10 +47,27 @@ jobs:
           ref: refs/heads/master
           persist-credentials: false
       - name: Reconcile task labels, claims, approvals and merges
+        id: tasks
+        env:
+          PROJECT_ENABLED: ${{ secrets.ACT4_PROJECT_TOKEN != '' }}
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           script: |
-            await require('./.github/scripts/run.cjs').run({github, context, core});
+            const items = await require('./.github/scripts/run.cjs').run({github, context, core});
+            if (items && process.env.PROJECT_ENABLED === 'true') {
+              core.setOutput('cards', items.map(({number,nodeId,status,due}) => ({number,nodeId,status,due})));
+            }
+      - name: Sync private GitHub Project (optional)
+        if: steps.tasks.outputs.cards != ''
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          PROJECT_CARDS: ${{ steps.tasks.outputs.cards }}
+        with:
+          github-token: ${{ secrets.ACT4_PROJECT_TOKEN }}
+          script: |
+            const items = JSON.parse(process.env.PROJECT_CARDS);
+            const {url} = await require('./.github/scripts/project.cjs').syncProject({github,repo:context.repo,items});
+            await core.summary.addLink('ACT4 任务看板', url).addRaw(` · ${items.length} 项任务`).write();
 
   deploy:
     if: >-
@@ -68,8 +85,25 @@ jobs:
           ref: refs/heads/master
           persist-credentials: false
       - run: node --test .github/scripts/*.test.cjs
-      - name: Create labels, rehearsal issues and README links
+      - name: Create labels, rehearsal issues and task hall
+        id: tasks
+        env:
+          PROJECT_ENABLED: ${{ secrets.ACT4_PROJECT_TOKEN != '' }}
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           script: |
-            await require('./.github/scripts/run.cjs').run({github, context, core});
+            const items = await require('./.github/scripts/run.cjs').run({github, context, core});
+            if (items && process.env.PROJECT_ENABLED === 'true') {
+              core.setOutput('cards', items.map(({number,nodeId,status,due}) => ({number,nodeId,status,due})));
+            }
+      - name: Sync private GitHub Project (optional)
+        if: steps.tasks.outputs.cards != ''
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          PROJECT_CARDS: ${{ steps.tasks.outputs.cards }}
+        with:
+          github-token: ${{ secrets.ACT4_PROJECT_TOKEN }}
+          script: |
+            const items = JSON.parse(process.env.PROJECT_CARDS);
+            const {url} = await require('./.github/scripts/project.cjs').syncProject({github,repo:context.repo,items});
+            await core.summary.addLink('ACT4 任务看板', url).addRaw(` · ${items.length} 项任务`).write();
