@@ -20,7 +20,7 @@
 | [02 ACT4 测试形式化描述](./XiangShanLab-user-guide/ACT4-user-guide/templates/review/02-ACT4测试形式化描述模板.md) | 规范允许哪些结果？实际检查能否发现错误？ |
 | [03 上游评审意见](./XiangShanLab-user-guide/ACT4-user-guide/templates/review/03-ACT4上游评审意见模板.md) | 七个方向分别检查了什么？有问题时给出英文意见；未发现问题时说明证据与局限。 |
 
-Issue、PR、Review 三类任务均向 XiangShanLab `master` 分支的 [ACT4-Contribution 目录](./ACT4-Contribution/README.md)提交交付 PR。**演练只向本测试仓库 `master` 提交。**
+Review 任务的三份材料通过一个 PR 提交到 XiangShanLab `master` 分支的 [ACT4-Contribution/Review/ 目录](./ACT4-Contribution/README.md)。**演练只向本测试仓库 `master` 提交。**
 
 以演练任务 `#1` 为例：上游 PR 号是 `2618`，发布人分配的拆分序号是 `0`。交付 PR 正文独立一行写 `Refs #1`，另起一行粘贴任务单里的 **40 位上游评审 SHA**。本单只提交以下目录里的文件：
 

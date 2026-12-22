@@ -62,11 +62,11 @@ body:
       label: 交付清单
       description: 保留三项交付内容，可逐项补充本任务的验收要求。三份材料围绕同一批测试，在一个 PR 中提交。
       value: |
-        所有 ACT4 贡献均以 PR 提交到 [XiangShanLab 的 ACT4-Contribution](https://github.com/OpenXiangShan/XiangShanLab/tree/master/ACT4-Contribution)，按任务类别放入 `Issue/`、`PR/` 或 `Review/`。演练请向本测试仓库的 `master` 提交。
+        Review 材料通过一个 PR 提交到 [XiangShanLab 的 ACT4-Contribution](https://github.com/OpenXiangShan/XiangShanLab/tree/master/ACT4-Contribution)。演练请向本测试仓库的 `master` 提交。
 
-        PR、Review 类以**上游 PR 编号**为二级目录。未拆分时直接在该目录交付；拆分后再按发布人分配的子任务编号建三级目录，从 `0` 开始。
+        Review 任务以**上游 PR 编号**为二级目录，路径为 `ACT4-Contribution/Review/<上游 PR 编号>/`。未拆分时直接在该目录交付；拆分后再按发布人分配的子任务编号建三级目录，从 `0` 开始。
 
-        本单三份材料放在同一目录，通过一个 PR 一起提交。完整路径见本单下方的机器人评论。
+        本单三份材料放在同一目录。完整路径见本单下方的机器人评论。
 
         - [ ] [01 香山 RTL 场景分析报告](https://github.com/PsyGH/XiangshanLab-test/blob/master/XiangShanLab-user-guide/ACT4-user-guide/templates/review/01-香山RTL场景分析报告模板.md)
         - [ ] [02 ACT4 测试形式化描述](https://github.com/PsyGH/XiangshanLab-test/blob/master/XiangShanLab-user-guide/ACT4-user-guide/templates/review/02-ACT4测试形式化描述模板.md)

@@ -2,6 +2,7 @@
 
 const TEST_REPO = 'PsyGH/XiangshanLab-test';
 const UPSTREAM = 'https://github.com/riscv/riscv-arch-test';
+const REVIEW_GUIDE = 'Review 材料通过一个 PR 提交到 [XiangShanLab 的 ACT4-Contribution](https://github.com/OpenXiangShan/XiangShanLab/tree/master/ACT4-Contribution)。Review 任务以**上游 PR 编号**为二级目录。';
 const SHA = '5e3c745b8fb490babcc964a83e594a90d0d41e29';
 const BASE = '8a5fb0f3cdacde19c4d0f3ece6205d999719fe50';
 const DEMOS = [
@@ -61,7 +62,7 @@ ${subtask}
 
 **本单提交目录：\`ACT4-Contribution/Review/2618/${subtask}/\`**。请将以下三份材料放在这里，向本测试仓库的 \`master\` 提交一个 PR。
 
-正式贡献均以 PR 提交到 [XiangShanLab 的 ACT4-Contribution](https://github.com/OpenXiangShan/XiangShanLab/tree/master/ACT4-Contribution)，一级目录为 \`Issue/\`、\`PR/\`、\`Review/\`。PR 和 Review 类按上游 PR 号建二级目录；仅拆分时才增加从 \`0\` 开始的子任务目录。
+${REVIEW_GUIDE}
 
 - [ ] [01 香山 RTL 场景分析报告](https://github.com/PsyGH/XiangshanLab-test/blob/master/XiangShanLab-user-guide/ACT4-user-guide/templates/review/01-香山RTL场景分析报告模板.md)
 - [ ] [02 ACT4 测试形式化描述](https://github.com/PsyGH/XiangshanLab-test/blob/master/XiangShanLab-user-guide/ACT4-user-guide/templates/review/02-ACT4测试形式化描述模板.md)
@@ -99,11 +100,13 @@ async function ensureDemo({github, context}) {
     if (found) {
       // Upgrade only unclaimed demos with just the initial bot comment. Never rewrite an active task.
       if (found.state === 'open' && (found.title.startsWith('[ACT4 TASK] [Review] 演练') || found.title === title) &&
-          (!found.body.includes('### 子任务编号') || found.body.includes('### 所属目录')) && found.assignees?.length === 0 &&
+          found.assignees?.length === 0 &&
           found.labels?.some(l=>l.name==='act4/available') && found.comments === 1) {
         const body = found.body.includes('### 子任务编号')
-          ? found.body.replace(/^### 所属目录\r?\n\s*[^\r\n]+/m, '**所属目录：`ACT4-Contribution`**')
+          ? found.body.replace(/^正式贡献均以 PR 提交到 .*$/m, REVIEW_GUIDE)
+              .replace(/^### 所属目录\r?\n\s*[^\r\n]+/m, '**所属目录：`ACT4-Contribution`**')
           : taskBody(demo);
+        if (body === found.body && title === found.title) { result.push(found); continue; }
         const {data} = await github.rest.issues.update({owner,repo,issue_number:found.number,title,body});
         result.push(data);
       } else result.push(found);
