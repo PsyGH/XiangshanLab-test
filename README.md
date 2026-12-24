@@ -1,8 +1,8 @@
 # XiangShanLab · ACT4 Review 任务试点
 
-[待认领 Review 任务](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Freview-task%20label%3Aact4%2Favailable) · [我负责的任务](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Freview-task%20assignee%3A%40me) · [三份交付物写作指南](./XiangShanLab-user-guide/ACT4-user-guide/templates/review/00-ACT4三份交付物写作指南.md) · [团队发布任务](https://github.com/PsyGH/XiangshanLab-test/issues/new?template=review.yml) · [演练说明](./TESTING.md)
+[ACT4 Review 任务看板](https://psygh.github.io/XiangshanLab-test/) · [待认领 Review 任务](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Freview-task%20label%3Aact4%2Favailable) · [我负责的任务](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20is%3Aopen%20label%3Aact4%2Freview-task%20assignee%3A%40me) · [三份交付物写作指南](./XiangShanLab-user-guide/ACT4-user-guide/templates/review/00-ACT4三份交付物写作指南.md) · [团队发布任务](https://github.com/PsyGH/XiangshanLab-test/issues/new?template=review.yml) · [演练说明](./TESTING.md)
 
-团队从 ACT4 上游 PR 中选取评审范围，发布为本仓库的任务 Issue。**认领一张 Issue，只需完成这张单指定的范围。** 同一个上游 PR 可以拆成多张任务，分别认领、验收和计分。这里仅演练 Review 类任务，积分只在本仓库记录。
+团队从 ACT4 上游 PR 中选取评审范围，发布为本仓库的任务 Issue。**认领一张 Issue，只需完成这张单指定的范围。** 同一个上游 PR 可以拆成多张任务，分别认领、验收和计分。网页看板每 30 分钟同步正式上游和 XiangShanLab 数据；人工计划文件由 Git 管理。这里仅演练 Review 类任务，积分只在本仓库记录。
 
 <!-- act4-demo-links -->
 **[社区任务大厅](https://github.com/PsyGH/XiangshanLab-test/issues/3)** · [全部 Review 任务](https://github.com/PsyGH/XiangshanLab-test/issues?q=is%3Aissue%20label%3Aact4%2Freview-task) · **演练入口**：[FMUL.S · #1 · 子任务 0 · 16 小时](https://github.com/PsyGH/XiangshanLab-test/issues/1) · [FADD.S · #2 · 子任务 1 · 16 小时](https://github.com/PsyGH/XiangshanLab-test/issues/2)
