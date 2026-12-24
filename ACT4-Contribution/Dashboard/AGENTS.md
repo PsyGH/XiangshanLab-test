@@ -19,6 +19,8 @@ Run tests, snapshot generation, and the Pages build before committing data or ap
 
 Use ES modules, two-space indentation in Vue and JavaScript, and concise camelCase identifiers. Keep GitHub response normalization in `server/github.mjs` and cross-field plan rules in `server/plans.mjs`. Name plan files with the decimal upstream PR number, such as `data/plans/3458.json`. Keep UI labels in Chinese and implementation identifiers in English.
 
+All frontend work must follow `docs/frontend-guidelines.md`. Reuse its colors, spacing, table, status-tag, drawer, navigation, and responsive patterns. When adding a task type, preserve the shared shell and place its business views under `src/features/<task-type>/`.
+
 ## Testing Guidelines
 
 Use the built-in `node:test` framework. Name tests `*.test.mjs` beside their server module. Add focused cases when changing parsing, task matching, or validation rules. UI changes require a successful static build and manual checks at desktop and narrow widths.

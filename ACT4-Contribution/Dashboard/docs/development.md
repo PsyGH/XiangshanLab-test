@@ -11,6 +11,8 @@ npm run dev
 
 开发模式由 Node 服务监听 `0.0.0.0:4173`，Vite 提供前端资源。`npm start` 构建后以同一地址运行本地服务。GitHub 请求统一由 `server/github.mjs` 调用 `gh api`；本机未设置 `HTTPS_PROXY` 时会读取 Git 的 GitHub 代理配置。
 
+修改页面或新增任务类型前，先阅读[前端开发规范](frontend-guidelines.md)。新增界面必须沿用其中的页面结构、语义色、组件表现和响应式断点。
+
 ## 修改人工计划
 
 既有拆分记录维护在 `data/ACT4-PR评审任务拆分.md`，格式由 `server/splits.mjs` 校验。确定实际发布方式后，在 `data/plans/` 新建或编辑 `<PR号>.json`，格式参见 `data/plan.schema.json`。提交前检查完整的 40 位 `reviewedSha`。已发布的子任务编号不可修改或复用；需要新增范围时，在原编号之后追加。

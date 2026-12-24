@@ -6,6 +6,7 @@
 
 - [架构与数据流](docs/architecture.md)：说明三层数据模型、同步边界和扩展方式。
 - [开发与运维](docs/development.md)：说明本地开发、数据更新、测试和 Pages 部署。
+- [前端开发规范](docs/frontend-guidelines.md)：统一页面结构、视觉、组件、文案和响应式行为。
 - [数据维护规则](data/README.md)：说明规划文件和子任务编号的约束。
 - [Agent 贡献指南](AGENTS.md)：约束在本目录内进行自动化开发和审查的方式。
 
