@@ -7,8 +7,10 @@ const valid = {pr:1,reviewedSha:'a'.repeat(40),title:'Example',mode:'whole',task
 }]}
 
 test('loads independently editable review plans', async () => {
-  const {outlines,plans}=await buildPlanning()
-  assert.ok(Object.keys(outlines).length > 100)
+  const {plans,splits}=await buildPlanning()
+  assert.equal(Object.keys(splits).length,138)
+  assert.equal(Object.values(splits).reduce((count,split)=>count+split.tasks.length,0),346)
+  assert.equal(splits[3458].tasks.length,3)
   assert.deepEqual(Object.keys(plans).map(Number).sort((a,b)=>a-b),[2338,3117,3254,3418,3432,3439,3458])
 })
 

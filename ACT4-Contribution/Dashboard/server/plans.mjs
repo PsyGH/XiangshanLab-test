@@ -1,4 +1,5 @@
 import {readFile, readdir} from 'node:fs/promises'
+import {buildSplits} from './splits.mjs'
 
 const root = new URL('../data/', import.meta.url)
 const text = value => typeof value === 'string' && value.trim().length > 0
@@ -36,7 +37,7 @@ export function validatePlan(plan, filename = '') {
 }
 
 export async function buildPlanning() {
-  const outlines = JSON.parse(await readFile(new URL('review-outlines.json', root), 'utf8'))
+  const splits = await buildSplits()
   const directory = new URL('plans/', root)
   const files = (await readdir(directory)).filter(name=>/^\d+\.json$/.test(name)).sort((a,b)=>Number(a.slice(0,-5))-Number(b.slice(0,-5)))
   const plans = {}
@@ -45,5 +46,5 @@ export async function buildPlanning() {
     if (plans[plan.pr]) throw new Error(`Duplicate review plan for PR ${plan.pr}`)
     plans[plan.pr] = plan
   }
-  return {outlines, plans}
+  return {plans, splits}
 }

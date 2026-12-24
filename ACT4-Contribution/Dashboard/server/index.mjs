@@ -14,10 +14,10 @@ async function live(force=false) {
   if(!force&&cache.data&&Date.now()-cache.at<18_000)return cache.data
   if(cache.inflight)return cache.inflight
   cache.inflight=(async()=>{
-    const [{outlines,plans},lab]=await Promise.all([buildPlanning(),issues()])
-    const up=await pulls([...lab,...Object.values(plans)])
+    const [{plans,splits},lab]=await Promise.all([buildPlanning(),issues()])
+    const up=await pulls([...lab,...Object.values(plans),...Object.keys(splits).map(Number)])
     const now=new Date().toISOString()
-    cache.data={outlines,plans,lab,up,time:{lab:now,up:now}}
+    cache.data={plans,splits,lab,up,time:{lab:now,up:now}}
     cache.at=Date.now()
     return cache.data
   })().finally(()=>{cache.inflight=null})

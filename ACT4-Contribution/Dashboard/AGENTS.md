@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-This directory contains the Vue 3 ACT4 task dashboard. Frontend code lives in `src/`; `App.vue` owns the current PR Review views and `board.css` contains their layout. Node-side GitHub access, plan validation, snapshot generation, and local serving live in `server/`. Git-managed planning data is under `data/`, with one authoritative file per upstream PR in `data/plans/<PR>.json`. Architecture and operations notes are in `docs/`. Generated `dist/` and `public/state.json` files must remain untracked.
+This directory contains the Vue 3 ACT4 task dashboard. Frontend code lives in `src/`; `App.vue` owns the current PR Review views and `board.css` contains their layout. Node-side GitHub access, split parsing, plan validation, snapshot generation, and local serving live in `server/`. Git-managed planning data is under `data/`: `ACT4-PR评审任务拆分.md` records existing split work, while `plans/<PR>.json` records current publication decisions. Architecture and operations notes are in `docs/`. Generated `dist/` and `public/state.json` files must remain untracked.
 
 ## Build, Test, and Development Commands
 

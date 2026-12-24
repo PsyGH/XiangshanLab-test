@@ -11,7 +11,7 @@
 
 ## 手动规划一个 PR
 
-在 `data/plans/` 新建 `<PR号>.json`。简单 PR 使用整单计划：
+已有的人工拆分记录保存在 [`data/ACT4-PR评审任务拆分.md`](data/ACT4-PR评审任务拆分.md)，页面会将其中 138 个 PR、346 个拆分项直接归入“拆分规划”。需要决定实际如何发布时，在 `data/plans/` 新建 `<PR号>.json`。简单 PR 使用整单计划：
 
 ```json
 {
@@ -30,7 +30,7 @@
 }
 ```
 
-需要拆分时将 `mode` 改为 `split`，至少提供两个任务，`subtask` 从 `0` 连续编号。编号一经发布不得复用。计划绑定 `reviewedSha`；上游提交变化后，页面会标记“版本已变化”。辅助检查点保存在 `data/review-outlines.json`，只用于分析，不代表实际任务。
+需要拆分时将 `mode` 改为 `split`，至少提供两个任务，`subtask` 从 `0` 连续编号。编号一经发布不得复用。计划绑定 `reviewedSha`；上游提交变化后，页面会标记“版本已变化”。
 
 计划项通过“上游 PR + 子任务编号”关联 XiangShanLab Issue。整单任务的子任务编号为 `null`。
 

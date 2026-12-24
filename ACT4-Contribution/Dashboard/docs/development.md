@@ -13,7 +13,7 @@ npm run dev
 
 ## 修改人工计划
 
-在 `data/plans/` 新建或编辑 `<PR号>.json`，格式参见 `data/plan.schema.json`。提交前检查完整的 40 位 `reviewedSha`。已发布的子任务编号不可修改或复用；需要新增范围时，在原编号之后追加。
+既有拆分记录维护在 `data/ACT4-PR评审任务拆分.md`，格式由 `server/splits.mjs` 校验。确定实际发布方式后，在 `data/plans/` 新建或编辑 `<PR号>.json`，格式参见 `data/plan.schema.json`。提交前检查完整的 40 位 `reviewedSha`。已发布的子任务编号不可修改或复用；需要新增范围时，在原编号之后追加。
 
 更新 Git 管理的离线基线：
 
