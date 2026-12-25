@@ -2,7 +2,7 @@ name: ACT4 Review Board
 
 on:
   push:
-    branches: [master]
+    branches: [master, feat/act4-todo-board-preview]
     paths:
       - 'ACT4-Contribution/Dashboard/**'
       - '.github/workflows/act4-review-board.yml'
